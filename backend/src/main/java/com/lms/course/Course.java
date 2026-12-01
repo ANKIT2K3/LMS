@@ -1,0 +1,34 @@
+package com.lms.course;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import lombok.Getter;
+import org.hibernate.annotations.Immutable;
+
+@Entity
+@Immutable
+@Getter
+@Table(name = "courses")
+public class Course {
+    @Id
+    @Column(name = "course_id")
+    private Long id;
+
+    @Column(nullable = false, length = 200)
+    private String title;
+
+    @Column
+    private String description;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    protected Course() {
+    }
+}

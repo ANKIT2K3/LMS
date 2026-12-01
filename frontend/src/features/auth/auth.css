@@ -1,0 +1,21 @@
+.auth-card { width: min(100%, 28rem); }
+.auth-card > .ui-card__body { padding: clamp(var(--space-5), 5vw, var(--space-8)); }
+.auth-card__intro { margin-bottom: var(--space-6); }
+.auth-card h1 { font-size: 1.75rem; font-weight: var(--weight-heavy); }
+.auth-card__intro p { margin-top: var(--space-2); color: var(--color-text-secondary); font-size: 1rem; }
+.auth-form { display: grid; gap: var(--space-4); }
+.auth-card a { color: var(--color-text); font-weight: var(--weight-semibold); text-underline-offset: 0.2em; }
+.auth-card a:hover { color: var(--color-secondary); }
+.auth-form__recovery { justify-self: end; font-size: var(--text-control); }
+.auth-form__notice { color: var(--color-text-secondary); font-size: var(--text-control); }
+.auth-form__notice:empty { margin-top: calc(-1 * var(--space-4)); }
+.auth-card__switch { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--color-border); text-align: center; color: var(--color-text-secondary); }
+
+.dev-role { display: flex; align-items: center; gap: var(--space-2); flex: none; color: var(--color-text-secondary); }
+.dev-role label { font-size: var(--text-meta); font-weight: var(--weight-semibold); }
+.dev-role__select { position: relative; }
+.dev-role__select select { appearance: none; min-height: 2.125rem; padding: 0.25rem 1.6rem 0.25rem var(--space-2-5); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.dev-role__select svg { position: absolute; inset: 50% var(--space-2) auto auto; transform: translateY(-50%); pointer-events: none; }
+@media (max-width: 42rem) {
+  .dev-role label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
