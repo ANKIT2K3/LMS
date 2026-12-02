@@ -1,0 +1,46 @@
+package com.lms.learner;
+
+import com.lms.auth.LmsUserDetails;
+import com.lms.learner.LearnerCatalogService.CourseSummary;
+import com.lms.learner.LearnerEnrollmentService.EnrollmentResult;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/learner")
+public class LearnerController {
+
+    private final LearnerCatalogService catalog;
+    private final LearnerEnrollmentService enrollment;
+
+    public LearnerController(LearnerCatalogService catalog, LearnerEnrollmentService enrollment) {
+        this.catalog = catalog;
+        this.enrollment = enrollment;
+    }
+
+    @GetMapping("/courses")
+    public List<CourseSummary> listCourses() {
+        return catalog.listPublishedCourses();
+    }
+
+    @PostMapping("/courses/{courseId}/enroll")
+    @ResponseStatus(HttpStatus.CREATED)
+    public EnrollmentResult enroll(@PathVariable Long courseId,
+                                   @AuthenticationPrincipal LmsUserDetails principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can enroll");
+        }
+        return enrollment.enroll(principal.getAccount().getId(), courseId);
+    }
+}

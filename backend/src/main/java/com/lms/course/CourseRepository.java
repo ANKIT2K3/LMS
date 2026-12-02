@@ -14,4 +14,14 @@ public interface CourseRepository extends Repository<Course, Long> {
             ORDER BY c.title, c.course_id
             """, nativeQuery = true)
     List<Course> findPublishedCourses();
+
+    @Query(value = """
+            SELECT COUNT(*) > 0
+            FROM courses c
+            JOIN lookups l ON l.lookup_id = c.status_id
+            JOIN lookup_types t ON t.lookup_type_id = l.lookup_type_id
+            WHERE c.course_id = :courseId
+              AND t.type_code = 'COURSE_STATUS' AND l.lookup_code = 'PUBLISHED'
+            """, nativeQuery = true)
+    boolean existsPublishedById(Long courseId);
 }
