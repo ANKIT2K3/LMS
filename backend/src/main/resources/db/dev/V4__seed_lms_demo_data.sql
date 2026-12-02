@@ -105,11 +105,11 @@ BEGIN
             'OFFLINE', '2026-12-21', '2026-12-24', 12.00, 'PUBLISHED', 'NOT_STARTED')
     RETURNING course_id INTO c3;
 
-    -- C4: OFFLINE - DRAFT
+    -- C4: OFFLINE - PUBLISHED
     INSERT INTO courses (trainer_id, location_id, title, description, training_mode,
                          start_date, end_date, duration_hours, status, progress_status)
     VALUES (t1, kolkata_id, 'Docker & Kubernetes', 'Container orchestration hands-on',
-            'OFFLINE', '2027-01-05', '2027-01-09', 18.00, 'DRAFT', 'NOT_STARTED')
+            'OFFLINE', '2027-01-05', '2027-01-09', 18.00, 'PUBLISHED', 'NOT_STARTED')
     RETURNING course_id INTO c4;
 
     -- C5: OFFLINE - PUBLISHED
@@ -140,11 +140,11 @@ BEGIN
             'ONLINE', '2026-12-10', '2026-12-11', 6.00, 'PUBLISHED', 'IN_PROGRESS')
     RETURNING course_id INTO c8;
 
-    -- C9: ONLINE - DRAFT
+    -- C9: ONLINE - PUBLISHED
     INSERT INTO courses (trainer_id, title, description, training_mode,
                          start_date, end_date, duration_hours, status, progress_status)
     VALUES (t4, 'AWS Cloud Practitioner', 'Intro to AWS core services',
-            'ONLINE', '2027-01-12', '2027-01-16', 20.00, 'DRAFT', 'NOT_STARTED')
+            'ONLINE', '2027-01-12', '2027-01-16', 20.00, 'PUBLISHED', 'NOT_STARTED')
     RETURNING course_id INTO c9;
 
     -- C10: ONLINE - PUBLISHED
