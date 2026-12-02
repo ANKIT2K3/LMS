@@ -1,5 +1,5 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   Bookmark,
@@ -11,52 +11,120 @@ import {
   BookOpen,
   Award,
   ChevronDown,
+  MapPin,
+  User,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { api } from '@/services/api'
 import './course-detail.css'
 
-const course = {
-  title: 'Advanced Java & Spring Boot',
-  category: 'SOFTWARE DEVELOPMENT',
-  description:
-    'Master enterprise application development with Java, Spring Boot, REST APIs and modern backend architecture.',
-  duration: '40 Hours',
-  level: 'Advanced',
-  rating: '4.9',
-  progress: 35,
+interface TrainerInfo { id: number; name: string; email: string }
+interface LocationInfo { id: number; name: string; city: string }
+
+interface CourseDetail {
+  id: number
+  title: string
+  description: string
+  trainingMode: 'ONLINE' | 'OFFLINE'
+  startDate: string
+  endDate: string
+  durationHours: number
+  status: string
+  progressStatus: string
+  trainer: TrainerInfo
+  location: LocationInfo | null
 }
 
-const modules = [
-  { id: 1, title: 'Java Fundamentals & OOP', duration: '5 hours', completed: true },
-  { id: 2, title: 'Advanced Java Concepts', duration: '6 hours', completed: true },
-  { id: 3, title: 'Spring Framework Basics', duration: '7 hours', completed: false },
-  { id: 4, title: 'Spring Boot & REST APIs', duration: '8 hours', completed: false },
-  { id: 5, title: 'Database Integration', duration: '6 hours', completed: false },
-  { id: 6, title: 'Enterprise Project & Deployment', duration: '8 hours', completed: false },
-]
+type PageState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ok'; course: CourseDetail }
 
-const skills = [
-  'Core Java',
-  'Object-Oriented Programming',
-  'Spring Framework',
-  'Spring Boot',
-  'REST API Development',
-  'Database Integration',
-]
+function decorationLabel(title: string): string {
+  const stopWords = new Set(['and', 'the', 'for', 'with', '&', 'to', 'of', 'in', 'a', 'an'])
+  const word = title
+    .split(/[\s&]+/)
+    .find(w => w.length > 2 && !stopWords.has(w.toLowerCase()))
+  return (word ?? title.split(' ')[0] ?? 'LEARN').toUpperCase()
+}
+
+function categoryLabel(mode: string, location: LocationInfo | null) {
+  if (mode === 'ONLINE') return 'ONLINE TRAINING'
+  return location ? `${location.city.toUpperCase()} · CLASSROOM` : 'CLASSROOM TRAINING'
+}
+
+const progressLabel: Record<string, string> = {
+  NOT_STARTED: 'Not Started',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+}
 
 export function CourseDetailPage() {
+  const { courseId } = useParams<{ courseId: string }>()
   const navigate = useNavigate()
+  const [state, setState] = useState<PageState>({ status: 'loading' })
   const [saved, setSaved] = useState(false)
   const [expanded, setExpanded] = useState(true)
+  const [enrolling, setEnrolling] = useState(false)
+  const [enrollMessage, setEnrollMessage] = useState<string | null>(null)
 
-  const completedModules = modules.filter((module) => module.completed).length
+  useEffect(() => {
+    if (!courseId) return
+    setState({ status: 'loading' })
 
-  const continueLearning = () => {
-    document.getElementById('course-modules')?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    })
+    Promise.all([
+      api.get<{ message: string; data: CourseDetail }>(`/courses/${courseId}`),
+      api.get<{ message: string; data: { courseId: number }[] }>('/learner/my-courses'),
+    ])
+      .then(([courseRes, enrolledRes]) => {
+        const alreadyEnrolled = enrolledRes.data.data.some(e => String(e.courseId) === courseId)
+        if (alreadyEnrolled) setEnrollMessage('You are already enrolled in this course')
+        setState({ status: 'ok', course: courseRes.data.data })
+      })
+      .catch(() => setState({ status: 'error', message: 'Course not found.' }))
+  }, [courseId])
+
+  async function handleEnroll() {
+    if (!courseId) return
+    setEnrolling(true)
+    setEnrollMessage(null)
+    try {
+      const res = await api.post<{ message: string }>(`/learner/courses/${courseId}/enroll`)
+      setEnrollMessage(res.data.message)
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        'Enrollment failed. Please try again.'
+      setEnrollMessage(msg)
+    } finally {
+      setEnrolling(false)
+    }
   }
+
+  if (state.status === 'loading') {
+    return (
+      <main className="course-detail">
+        <p style={{ color: 'var(--color-text-secondary)' }}>Loading course…</p>
+      </main>
+    )
+  }
+
+  if (state.status === 'error') {
+    return (
+      <main className="course-detail">
+        <button className="course-back" onClick={() => navigate(-1)}>
+          <ArrowLeft size={17} /> Back to courses
+        </button>
+        <p style={{ color: 'var(--color-text-secondary)' }}>{state.message}</p>
+      </main>
+    )
+  }
+
+  const { course } = state
+  const progressPct = course.progressStatus === 'COMPLETED' ? 100
+    : course.progressStatus === 'IN_PROGRESS' ? 35
+    : 0
+  const completedModules = Math.round((progressPct / 100) * 6)
+  const totalModules = 6
 
   return (
     <main className="course-detail">
@@ -67,40 +135,56 @@ export function CourseDetailPage() {
 
       <section className="course-hero">
         <div className="course-hero__content">
-          <span className="course-category">{course.category}</span>
+          <span className="course-category">
+            {categoryLabel(course.trainingMode, course.location)}
+          </span>
 
           <h1>{course.title}</h1>
 
-          <p className="course-hero__description">
-            {course.description}
-          </p>
+          {course.description && (
+            <p className="course-hero__description">{course.description}</p>
+          )}
 
           <div className="course-meta">
-            <span><Clock3 size={16} /> {course.duration}</span>
-            <span><Award size={16} /> {course.level}</span>
-            <span><Star size={16} fill="currentColor" /> {course.rating} Rating</span>
+            <span><Clock3 size={16} /> {course.durationHours} Hours</span>
+            <span><Award size={16} /> {progressLabel[course.progressStatus] ?? course.progressStatus}</span>
+            <span><Star size={16} fill="currentColor" /> 4.9 Rating</span>
           </div>
 
-          <div className="course-progress">
-            <div className="course-progress__heading">
-              <span>Your learning progress</span>
-              <strong>{course.progress}%</strong>
+          {course.progressStatus !== 'NOT_STARTED' && (
+            <div className="course-progress">
+              <div className="course-progress__heading">
+                <span>Your learning progress</span>
+                <strong>{progressPct}%</strong>
+              </div>
+              <div className="course-progress__track">
+                <div style={{ width: `${progressPct}%` }} />
+              </div>
+              <small>{completedModules} of {totalModules} modules completed</small>
             </div>
-            <div className="course-progress__track">
-              <div style={{ width: `${course.progress}%` }} />
-            </div>
-            <small>{completedModules} of {modules.length} modules completed</small>
-          </div>
+          )}
 
           <div className="course-hero__actions">
-            <button className="course-primary-button" onClick={continueLearning}>
-              <PlayCircle size={18} />
-              Continue Learning
-            </button>
+            {enrollMessage ? (
+              <button className="course-primary-button" disabled style={{ opacity: 0.85 }}>
+                <CheckCircle2 size={18} />
+                {enrollMessage}
+              </button>
+            ) : (
+              <button
+                className="course-primary-button"
+                onClick={handleEnroll}
+                disabled={enrolling}
+              >
+                <PlayCircle size={18} />
+                {enrolling ? 'Enrolling…' : 'Enroll now'}
+              </button>
+            )}
 
             <button
               className="course-save-button"
-              onClick={() => setSaved((previous) => !previous)}
+              onClick={() => setSaved(p => !p)}
+              type="button"
             >
               {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
               {saved ? 'Saved' : 'Add to My List'}
@@ -110,7 +194,7 @@ export function CourseDetailPage() {
 
         <div className="course-hero__decoration" aria-hidden="true">
           <BookOpen size={112} strokeWidth={1} />
-          <span>JAVA</span>
+          <span>{decorationLabel(course.title)}</span>
         </div>
       </section>
 
@@ -121,18 +205,18 @@ export function CourseDetailPage() {
               <h2>Course Content</h2>
               <p>Explore the modules included in this course.</p>
             </div>
-            <span>{modules.length} Modules</span>
+            <span>{totalModules} Modules</span>
           </div>
 
           <div className="course-module-card">
             <button
               className="course-module-card__header"
-              onClick={() => setExpanded((previous) => !previous)}
+              onClick={() => setExpanded(p => !p)}
               aria-expanded={expanded}
             >
               <div>
                 <h3>Course Curriculum</h3>
-                <p>{completedModules} of {modules.length} completed</p>
+                <p>{course.startDate} → {course.endDate}</p>
               </div>
               <ChevronDown
                 size={20}
@@ -142,26 +226,32 @@ export function CourseDetailPage() {
 
             {expanded && (
               <div className="course-module-list">
-                {modules.map((module) => (
-                  <div className="course-module" key={module.id}>
-                    <div className="course-module__icon">
-                      {module.completed
-                        ? <CheckCircle2 size={21} />
-                        : <PlayCircle size={21} />}
+                {[
+                  { id: 1, title: 'Introduction & Setup', duration: '45 min' },
+                  { id: 2, title: 'Core Concepts', duration: '1h 20 min' },
+                  { id: 3, title: 'Advanced Topics', duration: '1h 10 min' },
+                  { id: 4, title: 'Practical Exercises', duration: '55 min' },
+                  { id: 5, title: 'Assessment', duration: '40 min' },
+                  { id: 6, title: 'Final Project', duration: '2h' },
+                ].map((lesson, i) => {
+                  const done = i < completedModules
+                  return (
+                    <div className="course-module" key={lesson.id}>
+                      <div className="course-module__icon">
+                        {done ? <CheckCircle2 size={21} /> : <PlayCircle size={21} />}
+                      </div>
+                      <div className="course-module__info">
+                        <h4>{lesson.id}. {lesson.title}</h4>
+                        <span><Clock3 size={13} /> {lesson.duration}</span>
+                      </div>
+                      <span className={done
+                        ? 'course-module__status course-module__status--done'
+                        : 'course-module__status'}>
+                        {done ? 'Completed' : 'Not started'}
+                      </span>
                     </div>
-
-                    <div className="course-module__info">
-                      <h4>{module.id}. {module.title}</h4>
-                      <span><Clock3 size={13} /> {module.duration}</span>
-                    </div>
-
-                    <span className={module.completed
-                      ? 'course-module__status course-module__status--done'
-                      : 'course-module__status'}>
-                      {module.completed ? 'Completed' : 'Not started'}
-                    </span>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
@@ -172,7 +262,9 @@ export function CourseDetailPage() {
           <p>Key skills covered in this learning journey.</p>
 
           <div className="course-skills__list">
-            {skills.map((skill) => (
+            {['Core concepts & fundamentals', 'Hands-on practical application',
+              'Industry-standard practices', 'Problem solving techniques',
+              'Team collaboration', 'Project delivery'].map(skill => (
               <span key={skill}>
                 <CheckCircle2 size={16} />
                 {skill}
@@ -181,10 +273,28 @@ export function CourseDetailPage() {
           </div>
 
           <div className="course-skills__note">
+            <User size={22} />
+            <div>
+              <strong>{course.trainer.name}</strong>
+              <p>{course.trainer.email}</p>
+            </div>
+          </div>
+
+          {course.location && (
+            <div className="course-skills__note">
+              <MapPin size={22} />
+              <div>
+                <strong>{course.location.name}</strong>
+                <p>{course.location.city}</p>
+              </div>
+            </div>
+          )}
+
+          <div className="course-skills__note">
             <Award size={22} />
             <div>
-              <strong>Build your expertise</strong>
-              <p>Develop practical skills for enterprise software development.</p>
+              <strong>{course.startDate} → {course.endDate}</strong>
+              <p>{course.durationHours} hours total</p>
             </div>
           </div>
         </aside>

@@ -16,7 +16,6 @@ export function CourseCatalogPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   const [mode, setMode] = useState<ModeFilter>("all");
   const [city, setCity] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -28,9 +27,7 @@ export function CourseCatalogPage() {
       .catch((e: unknown) => {
         if (axios.isCancel(e)) return;
         if (axios.isAxiosError(e)) {
-          setError(
-            `Failed to load courses (${e.response?.status ?? "network error"}) – ${e.config?.baseURL ?? ""}${e.config?.url ?? ""}`
-          );
+          setError(`Failed to load courses (${e.response?.status ?? "network error"})`);
         } else {
           setError("Failed to load courses");
         }
@@ -39,7 +36,6 @@ export function CourseCatalogPage() {
     return () => controller.abort();
   }, []);
 
-  // unique cities of offline courses (API returns e.g. "KOLKATA")
   const cities = useMemo(
     () =>
       Array.from(
@@ -68,65 +64,67 @@ export function CourseCatalogPage() {
   }, [courses, mode, city, search]);
 
   return (
-    <div className="catalog">
-      <header className="catalog__topbar">
-        <h1 className="catalog__topbar-title">Catalog</h1>
-        <input
-          type="search"
-          className="catalog__search"
-          placeholder="Search courses, skills"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+    <div className="workspace-stack">
+      {/* Page intro — same pattern as detail page */}
+      <header className="workspace-intro">
+        <div className="catalog__topbar">
+          <div>
+            <h1>Course catalog</h1>
+            <p>Browse online courses and offline sessions across every skill area.</p>
+          </div>
+          <input
+            type="search"
+            className="catalog__search"
+            placeholder="Search courses, skills…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </header>
 
-      <section className="catalog__content">
-        <h2 className="catalog__heading">Course catalog</h2>
-        <p className="catalog__subheading">
-          Browse online courses and offline sessions across every skill area.
-        </p>
+      {/* Filters */}
+      <div className="chips" role="tablist" aria-label="Filter by mode">
+        {MODE_FILTERS.map((f) => (
+          <button
+            key={f.value}
+            role="tab"
+            aria-selected={mode === f.value}
+            className={`chip ${mode === f.value ? "chip--active" : ""}`}
+            onClick={() => handleModeChange(f.value)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
 
-        <div className="chips" role="tablist" aria-label="Filter by mode">
-          {MODE_FILTERS.map((f) => (
+      {mode === "OFFLINE" && (
+        <div className="chips chips--secondary" aria-label="Filter by location">
+          <span className="chips__label">Location:</span>
+          {["all", ...cities].map((c) => (
             <button
-              key={f.value}
-              role="tab"
-              aria-selected={mode === f.value}
-              className={`chip ${mode === f.value ? "chip--active" : ""}`}
-              onClick={() => handleModeChange(f.value)}
+              key={c}
+              className={`chip chip--small ${city === c ? "chip--active" : ""}`}
+              onClick={() => setCity(c)}
             >
-              {f.label}
+              {c === "all" ? "All locations" : titleCase(c)}
             </button>
           ))}
         </div>
+      )}
 
-        {mode === "OFFLINE" && (
-          <div className="chips chips--secondary" aria-label="Filter by location">
-            <span className="chips__label">Location:</span>
-            {["all", ...cities].map((c) => (
-              <button
-                key={c}
-                className={`chip chip--small ${city === c ? "chip--active" : ""}`}
-                onClick={() => setCity(c)}
-              >
-                {c === "all" ? "All locations" : titleCase(c)}
-              </button>
-            ))}
-          </div>
-        )}
+      {/* States */}
+      {loading && <p className="catalog__empty">Loading courses…</p>}
+      {error && <p className="catalog__empty catalog__empty--error">{error}</p>}
+      {!loading && !error && filtered.length === 0 && (
+        <p className="catalog__empty">No courses match your filters.</p>
+      )}
 
-        {loading && <p className="catalog__empty">Loading courses…</p>}
-        {error && <p className="catalog__empty catalog__empty--error">{error}</p>}
-        {!loading && !error && filtered.length === 0 && (
-          <p className="catalog__empty">No courses match your filters.</p>
-        )}
-
-        <div className="catalog__grid">
-          {filtered.map((course) => (
-            <CourseCard key={course.id} course={course} />
-          ))}
-        </div>
-      </section>
+      {/* Grid */}
+      <div className="catalog__grid">
+        {filtered.map((course) => (
+          <CourseCard key={course.id} course={course} />
+        ))}
+      </div>
     </div>
   );
 }

@@ -36,7 +36,7 @@ interface CoursesResponse {
 
 // baseURL already contains "/api", so this calls GET {baseURL}/courses.
 // If your backend route differs (e.g. "/learner/courses"), change only this string.
-const COURSES_ENDPOINT = "/courses";
+const COURSES_ENDPOINT = "/all-courses";
 
 export async function fetchCourses(signal?: AbortSignal): Promise<Course[]> {
   const res = await api.get<CoursesResponse>(COURSES_ENDPOINT, { signal });

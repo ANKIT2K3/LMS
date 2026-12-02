@@ -14,16 +14,25 @@ export const titleCase = (s: string) =>
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
+const BANNER_COLORS = [
+  'course-card__banner--color-0',
+  'course-card__banner--color-1',
+  'course-card__banner--color-2',
+  'course-card__banner--color-3',
+  'course-card__banner--color-4',
+  'course-card__banner--color-5',
+]
+
 export function CourseCard({ course }: { course: Course }) {
   const { id, title, description, trainingMode, durationHours, progressStatus, location, trainer } =
     course;
   const isOffline = trainingMode === "OFFLINE";
+  const colorClass = BANNER_COLORS[id % BANNER_COLORS.length];
 
   return (
     <Link to={String(id)} className="course-card">
-      <div className={`course-card__banner ${isOffline ? "course-card__banner--offline" : ""}`}>
-        <span className="pill pill--light">{isOffline ? "Instructor-led" : "Self-paced"}</span>
-        <span className="pill pill--dark">{isOffline ? "Offline" : "Online"}</span>
+      <div className={`course-card__banner ${colorClass}`}>
+        <span className="pill pill--dark" style={{ marginLeft: 'auto' }}>{isOffline ? "Offline" : "Online"}</span>
       </div>
 
       <div className="course-card__body">
