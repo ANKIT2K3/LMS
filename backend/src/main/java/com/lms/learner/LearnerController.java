@@ -1,6 +1,7 @@
 package com.lms.learner;
 
 import com.lms.auth.LmsUserDetails;
+import com.lms.common.ApiResponse;
 import com.lms.learner.LearnerCatalogService.CourseSummary;
 import com.lms.learner.LearnerDashboardService.DashboardSummary;
 import com.lms.learner.LearnerEnrollmentService.EnrolledCourseDetail;
@@ -32,43 +33,54 @@ public class LearnerController {
         this.dashboard = dashboard;
     }
 
-    @GetMapping("/courses")
-    public List<CourseSummary> listCourses() {
-        return catalog.listPublishedCourses();
+    @GetMapping("/api/all-courses")
+    public ApiResponse<List<CourseSummary>> listCourses() {
+        List<CourseSummary> data = catalog.listAllCourses();
+        String message = data.isEmpty()
+                ? "No courses are available at the moment"
+                : "Showing " + data.size() + " course" + (data.size() == 1 ? "" : "s");
+        return ApiResponse.of(message, data);
     }
 
     @PostMapping("/courses/{courseId}/enroll")
     @ResponseStatus(HttpStatus.CREATED)
-    public EnrollmentResult enroll(@PathVariable Long courseId,
-                                   @AuthenticationPrincipal LmsUserDetails principal) {
+    public ApiResponse<EnrollmentResult> enroll(@PathVariable Long courseId,
+                                                @AuthenticationPrincipal LmsUserDetails principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
         if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can enroll");
         }
-        return enrollment.enroll(principal.getAccount().getId(), courseId);
+        EnrollmentResult result = enrollment.enroll(principal.getAccount().getId(), courseId);
+        return ApiResponse.of("You have successfully enrolled in the course", result);
     }
 
     @GetMapping("/my-courses")
-    public List<EnrolledCourseDetail> myEnrolledCourses(@AuthenticationPrincipal LmsUserDetails principal) {
+    public ApiResponse<List<EnrolledCourseDetail>> myEnrolledCourses(
+            @AuthenticationPrincipal LmsUserDetails principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
         if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view enrolled courses");
         }
-        return enrollment.listEnrolledCourses(principal.getAccount().getId());
+        List<EnrolledCourseDetail> data = enrollment.listEnrolledCourses(principal.getAccount().getId());
+        String message = data.isEmpty()
+                ? "You have not enrolled in any courses yet"
+                : "You are enrolled in " + data.size() + " course" + (data.size() == 1 ? "" : "s");
+        return ApiResponse.of(message, data);
     }
 
     @GetMapping("/dashboard")
-    public DashboardSummary getDashboard(@AuthenticationPrincipal LmsUserDetails principal) {
+    public ApiResponse<DashboardSummary> getDashboard(@AuthenticationPrincipal LmsUserDetails principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
         if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view their dashboard");
         }
-        return dashboard.getDashboard(principal.getAccount().getId());
+        DashboardSummary data = dashboard.getDashboard(principal.getAccount().getId());
+        return ApiResponse.of("Dashboard loaded successfully", data);
     }
 }

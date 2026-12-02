@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.Getter;
 import org.hibernate.annotations.Immutable;
@@ -32,6 +33,9 @@ public class Course {
 
     @Column(name = "end_date")
     private LocalDate endDate;
+
+    @Column(name = "duration_hours")
+    private BigDecimal durationHours;
 
     @Column(nullable = false, length = 20)
     private String status;

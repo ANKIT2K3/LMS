@@ -15,14 +15,25 @@ public class LearnerCatalogService {
     }
 
     @Transactional(readOnly = true)
-    public List<CourseSummary> listPublishedCourses() {
-        return courses.findPublishedCourses().stream()
-                .map(course -> new CourseSummary(course.getId(), course.getTitle(), course.getDescription(),
-                        course.getStartDate(), course.getEndDate()))
+    public List<CourseSummary> listAllCourses() {
+        return courses.findAllCourses().stream()
+                .map(course -> new CourseSummary(
+                        course.getId(),
+                        course.getTitle(),
+                        course.getDescription(),
+                        course.getTrainingMode(),
+                        course.getStartDate(),
+                        course.getEndDate(),
+                        course.getDurationHours(),
+                        course.getStatus(),
+                        course.getProgressStatus()))
                 .toList();
     }
 
     public record CourseSummary(Long id, String title, String description,
-                                LocalDate startDate, LocalDate endDate) {
+                                String trainingMode,
+                                LocalDate startDate, LocalDate endDate,
+                                java.math.BigDecimal durationHours,
+                                String status, String progressStatus) {
     }
 }

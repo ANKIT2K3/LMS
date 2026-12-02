@@ -6,6 +6,9 @@ import org.springframework.data.repository.Repository;
 
 public interface CourseRepository extends Repository<Course, Long> {
 
+    @Query("SELECT c FROM Course c ORDER BY c.title, c.id")
+    List<Course> findAllCourses();
+
     @Query("SELECT c FROM Course c WHERE c.status = 'PUBLISHED' ORDER BY c.title, c.id")
     List<Course> findPublishedCourses();
 
