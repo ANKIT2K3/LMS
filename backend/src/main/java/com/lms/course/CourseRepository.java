@@ -5,23 +5,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 public interface CourseRepository extends Repository<Course, Long> {
-    @Query(value = """
-            SELECT c.course_id, c.title, c.description, c.start_date, c.end_date
-            FROM courses c
-            JOIN lookups l ON l.lookup_id = c.status_id
-            JOIN lookup_types t ON t.lookup_type_id = l.lookup_type_id
-            WHERE t.type_code = 'COURSE_STATUS' AND l.lookup_code = 'PUBLISHED'
-            ORDER BY c.title, c.course_id
-            """, nativeQuery = true)
+
+    @Query("SELECT c FROM Course c WHERE c.status = 'PUBLISHED' ORDER BY c.title, c.id")
     List<Course> findPublishedCourses();
 
-    @Query(value = """
-            SELECT COUNT(*) > 0
-            FROM courses c
-            JOIN lookups l ON l.lookup_id = c.status_id
-            JOIN lookup_types t ON t.lookup_type_id = l.lookup_type_id
-            WHERE c.course_id = :courseId
-              AND t.type_code = 'COURSE_STATUS' AND l.lookup_code = 'PUBLISHED'
-            """, nativeQuery = true)
+    @Query("SELECT COUNT(c) > 0 FROM Course c WHERE c.id = :courseId AND c.status = 'PUBLISHED'")
     boolean existsPublishedById(Long courseId);
 }

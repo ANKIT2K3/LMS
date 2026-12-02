@@ -13,6 +13,7 @@ import org.hibernate.annotations.Immutable;
 @Getter
 @Table(name = "courses")
 public class Course {
+
     @Id
     @Column(name = "course_id")
     private Long id;
@@ -23,11 +24,20 @@ public class Course {
     @Column
     private String description;
 
+    @Column(name = "training_mode", nullable = false, length = 20)
+    private String trainingMode;
+
     @Column(name = "start_date")
     private LocalDate startDate;
 
     @Column(name = "end_date")
     private LocalDate endDate;
+
+    @Column(nullable = false, length = 20)
+    private String status;
+
+    @Column(name = "progress_status", nullable = false, length = 20)
+    private String progressStatus;
 
     protected Course() {
     }

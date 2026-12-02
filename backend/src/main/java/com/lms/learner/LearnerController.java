@@ -2,6 +2,7 @@ package com.lms.learner;
 
 import com.lms.auth.LmsUserDetails;
 import com.lms.learner.LearnerCatalogService.CourseSummary;
+import com.lms.learner.LearnerEnrollmentService.EnrolledCourseDetail;
 import com.lms.learner.LearnerEnrollmentService.EnrollmentResult;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -42,5 +43,16 @@ public class LearnerController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can enroll");
         }
         return enrollment.enroll(principal.getAccount().getId(), courseId);
+    }
+
+    @GetMapping("/my-courses")
+    public List<EnrolledCourseDetail> myEnrolledCourses(@AuthenticationPrincipal LmsUserDetails principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view enrolled courses");
+        }
+        return enrollment.listEnrolledCourses(principal.getAccount().getId());
     }
 }

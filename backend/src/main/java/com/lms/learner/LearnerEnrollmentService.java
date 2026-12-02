@@ -1,7 +1,10 @@
 package com.lms.learner;
 
 import com.lms.course.CourseRepository;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,38 @@ public class LearnerEnrollmentService {
         return new EnrollmentResult(saved.getId(), saved.getLearnerId(), saved.getCourseId(), saved.getEnrolledAt());
     }
 
+    @Transactional(readOnly = true)
+    public List<EnrolledCourseDetail> listEnrolledCourses(Long learnerId) {
+        return enrollments.findEnrolledCoursesByLearnerId(learnerId).stream()
+                .map(row -> new EnrolledCourseDetail(
+                        row.getEnrollment_id(),
+                        row.getEnrolled_at(),
+                        row.getCourse_id(),
+                        row.getTitle(),
+                        row.getDescription(),
+                        row.getTraining_mode(),
+                        row.getStart_date(),
+                        row.getEnd_date(),
+                        row.getDuration_hours(),
+                        row.getStatus(),
+                        row.getProgress_status()))
+                .toList();
+    }
+
     public record EnrollmentResult(Long enrollmentId, Long learnerId, Long courseId, Instant enrolledAt) {
+    }
+
+    public record EnrolledCourseDetail(
+            Long enrollmentId,
+            Instant enrolledAt,
+            Long courseId,
+            String title,
+            String description,
+            String trainingMode,
+            LocalDate startDate,
+            LocalDate endDate,
+            BigDecimal durationHours,
+            String status,
+            String progressStatus) {
     }
 }
