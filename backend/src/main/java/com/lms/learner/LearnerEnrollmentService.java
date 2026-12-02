@@ -1,6 +1,8 @@
 package com.lms.learner;
 
 import com.lms.course.CourseRepository;
+import com.lms.learner.LearnerCatalogService.LocationInfo;
+import com.lms.learner.LearnerCatalogService.TrainerInfo;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -38,18 +40,27 @@ public class LearnerEnrollmentService {
     @Transactional(readOnly = true)
     public List<EnrolledCourseDetail> listEnrolledCourses(Long learnerId) {
         return enrollments.findEnrolledCoursesByLearnerId(learnerId).stream()
-                .map(row -> new EnrolledCourseDetail(
-                        row.getEnrollment_id(),
-                        row.getEnrolled_at(),
-                        row.getCourse_id(),
-                        row.getTitle(),
-                        row.getDescription(),
-                        row.getTraining_mode(),
-                        row.getStart_date(),
-                        row.getEnd_date(),
-                        row.getDuration_hours(),
-                        row.getStatus(),
-                        row.getProgress_status()))
+                .map(row -> {
+                    LearnerCatalogService.TrainerInfo trainer = new LearnerCatalogService.TrainerInfo(
+                            row.getTrainer_id(), row.getTrainer_name(), row.getTrainer_email());
+                    LearnerCatalogService.LocationInfo location = row.getLocation_id() == null ? null
+                            : new LearnerCatalogService.LocationInfo(
+                                    row.getLocation_id(), row.getLocation_name(), row.getCity_name());
+                    return new EnrolledCourseDetail(
+                            row.getEnrollment_id(),
+                            row.getEnrolled_at(),
+                            row.getCourse_id(),
+                            row.getTitle(),
+                            row.getDescription(),
+                            row.getTraining_mode(),
+                            row.getStart_date(),
+                            row.getEnd_date(),
+                            row.getDuration_hours(),
+                            row.getStatus(),
+                            row.getProgress_status(),
+                            trainer,
+                            location);
+                })
                 .toList();
     }
 
@@ -67,6 +78,8 @@ public class LearnerEnrollmentService {
             LocalDate endDate,
             BigDecimal durationHours,
             String status,
-            String progressStatus) {
+            String progressStatus,
+            LearnerCatalogService.TrainerInfo trainer,
+            LearnerCatalogService.LocationInfo location) {
     }
 }

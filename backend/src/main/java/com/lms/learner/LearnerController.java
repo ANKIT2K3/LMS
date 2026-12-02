@@ -2,7 +2,6 @@ package com.lms.learner;
 
 import com.lms.auth.LmsUserDetails;
 import com.lms.common.ApiResponse;
-import com.lms.learner.LearnerCatalogService.CourseSummary;
 import com.lms.learner.LearnerDashboardService.DashboardSummary;
 import com.lms.learner.LearnerEnrollmentService.EnrolledCourseDetail;
 import com.lms.learner.LearnerEnrollmentService.EnrollmentResult;
@@ -21,25 +20,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/learner")
 public class LearnerController {
 
-    private final LearnerCatalogService catalog;
     private final LearnerEnrollmentService enrollment;
     private final LearnerDashboardService dashboard;
 
-    public LearnerController(LearnerCatalogService catalog,
-                             LearnerEnrollmentService enrollment,
+    public LearnerController(LearnerEnrollmentService enrollment,
                              LearnerDashboardService dashboard) {
-        this.catalog = catalog;
         this.enrollment = enrollment;
         this.dashboard = dashboard;
-    }
-
-    @GetMapping("/api/all-courses")
-    public ApiResponse<List<CourseSummary>> listCourses() {
-        List<CourseSummary> data = catalog.listAllCourses();
-        String message = data.isEmpty()
-                ? "No courses are available at the moment"
-                : "Showing " + data.size() + " course" + (data.size() == 1 ? "" : "s");
-        return ApiResponse.of(message, data);
     }
 
     @PostMapping("/courses/{courseId}/enroll")
