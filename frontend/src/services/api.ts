@@ -28,9 +28,14 @@ api.interceptors.request.use((config) => {
   const target = new URL(api.getUri(config), window.location.origin)
   const isApiRequest = target.origin === apiBase.origin
     && (target.pathname === apiPath || target.pathname.startsWith(`${apiPath}/`))
-  if (accessToken && isApiRequest && !config.headers.has('Authorization')) {
-    config.headers.set('Authorization', `Bearer ${accessToken}`)
-    injectedTokens.set(config, accessToken)
+  if (isApiRequest && !config.headers.has('Authorization')) {
+    if (accessToken) {
+      config.headers.set('Authorization', `Bearer ${accessToken}`)
+      injectedTokens.set(config, accessToken)
+    } else {
+      // TODO: remove once real auth is wired up
+      config.headers.set('Authorization', `Basic ${btoa('rahul@example.com:rahul@example.com')}`)
+    }
   }
   return config
 })

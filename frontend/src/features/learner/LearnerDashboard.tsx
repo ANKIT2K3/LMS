@@ -3,6 +3,7 @@ import { BookOpen, CalendarDays, CheckCircle2, Clock3, MapPin, Monitor, Plus } f
 import type { LucideIcon } from 'lucide-react'
 import { Badge, ButtonLink, Card, CardBody, CardHeader, ProgressRing, TrendChart } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthContext'
+import { useNavigate } from 'react-router-dom'
 import './learner.css'
 import './dashboard.css'
 
@@ -194,10 +195,12 @@ function LearnerProgress() {
 }
 
 export function LearnerCatalogPage() {
+  const navigate = useNavigate()
+
   return (
     <div className="workspace-stack">
       <header className="workspace-intro"><h1>Course catalog</h1><p>Browse courses and training sessions.</p></header>
-      <Card>
+      <Card style={{ cursor: 'pointer' }} onClick={() => navigate(`${paths.learner}/catalog/java-basics`)}>
         <CardHeader title="Java Basics" action={<Badge>Sample course</Badge>} />
         <CardBody><p>Practice core Java concepts in an instructor-led course.</p></CardBody>
       </Card>
