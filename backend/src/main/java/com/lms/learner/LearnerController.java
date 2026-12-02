@@ -2,6 +2,7 @@ package com.lms.learner;
 
 import com.lms.auth.LmsUserDetails;
 import com.lms.learner.LearnerCatalogService.CourseSummary;
+import com.lms.learner.LearnerDashboardService.DashboardSummary;
 import com.lms.learner.LearnerEnrollmentService.EnrolledCourseDetail;
 import com.lms.learner.LearnerEnrollmentService.EnrollmentResult;
 import java.util.List;
@@ -21,10 +22,14 @@ public class LearnerController {
 
     private final LearnerCatalogService catalog;
     private final LearnerEnrollmentService enrollment;
+    private final LearnerDashboardService dashboard;
 
-    public LearnerController(LearnerCatalogService catalog, LearnerEnrollmentService enrollment) {
+    public LearnerController(LearnerCatalogService catalog,
+                             LearnerEnrollmentService enrollment,
+                             LearnerDashboardService dashboard) {
         this.catalog = catalog;
         this.enrollment = enrollment;
+        this.dashboard = dashboard;
     }
 
     @GetMapping("/courses")
@@ -54,5 +59,16 @@ public class LearnerController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view enrolled courses");
         }
         return enrollment.listEnrolledCourses(principal.getAccount().getId());
+    }
+
+    @GetMapping("/dashboard")
+    public DashboardSummary getDashboard(@AuthenticationPrincipal LmsUserDetails principal) {
+        if (principal == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view their dashboard");
+        }
+        return dashboard.getDashboard(principal.getAccount().getId());
     }
 }
