@@ -26,6 +26,10 @@ The backend uses Flyway to create the PostgreSQL schema and load reference data 
 2. Set `DB_PASSWORD` in your environment to that user's PostgreSQL password.
 3. From the `backend` directory, run `./mvnw.cmd spring-boot:run` in PowerShell or `./mvnw spring-boot:run` in a Unix shell.
 
+## Health check
+
+Send an unauthenticated `GET /api/health` to check that Spring Boot is responding. The endpoint returns HTTP `200` with `{"status":"UP"}` and checks HTTP availability. [Local health endpoint](http://localhost:8081/api/health)
+
 ## Migrations
 
 - `V1` creates `roles`, `locations`, `lookup_types`, `lookups`, `users`, `courses`, `course_supporting_trainers`, and `sessions`. PostgreSQL checks lookup categories, course locations, session statuses, and session trainer assignments.
