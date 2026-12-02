@@ -14,10 +14,17 @@ public interface EnrollmentRepository extends Repository<Enrollment, Long> {
     @Query(value = """
             SELECT e.enrollment_id, e.enrolled_at,
                    c.course_id, c.title, c.description, c.training_mode,
-                   c.start_date, c.end_date, c.duration_hours,
-                   c.status, c.progress_status
+                   c.start_date, c.end_date, c.duration_hours, c.status, c.progress_status,
+                   u.user_id   AS trainer_id,
+                   u.full_name AS trainer_name,
+                   u.email     AS trainer_email,
+                   l.location_id,
+                   l.location_name,
+                   l.city_name
             FROM enrollments e
-            JOIN courses c ON c.course_id = e.course_id
+            JOIN courses   c ON c.course_id   = e.course_id
+            JOIN users     u ON u.user_id      = c.trainer_id
+            LEFT JOIN locations l ON l.location_id = c.location_id
             WHERE e.learner_id = :learnerId
             ORDER BY e.enrolled_at DESC
             """, nativeQuery = true)

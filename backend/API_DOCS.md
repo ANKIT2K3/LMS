@@ -23,6 +23,56 @@ Every API response is wrapped in a standard envelope:
 
 ---
 
+## Course Object
+
+All course-related endpoints return this structure:
+
+```json
+{
+  "id": 1,
+  "title": "Java Basics",
+  "description": "Core Java for beginners",
+  "trainingMode": "OFFLINE",
+  "startDate": "2026-12-07",
+  "endDate": "2026-12-11",
+  "durationHours": 15.00,
+  "status": "PUBLISHED",
+  "progressStatus": "IN_PROGRESS",
+  "trainer": {
+    "id": 1,
+    "name": "Ananya Sen",
+    "email": "ananya@example.com"
+  },
+  "location": {
+    "id": 1,
+    "name": "Kolkata Training Centre",
+    "city": "KOLKATA"
+  }
+}
+```
+
+> `location` is `null` for `ONLINE` courses.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | number | Course ID |
+| `title` | string | Course title |
+| `description` | string | Course description |
+| `trainingMode` | `ONLINE` \| `OFFLINE` | Delivery mode |
+| `startDate` | date | Course start date |
+| `endDate` | date | Course end date |
+| `durationHours` | decimal | Total hours |
+| `status` | `DRAFT` \| `PUBLISHED` \| `ARCHIVED` | Course status |
+| `progressStatus` | `NOT_STARTED` \| `IN_PROGRESS` \| `COMPLETED` | Progress |
+| `trainer.id` | number | Trainer user ID |
+| `trainer.name` | string | Trainer full name |
+| `trainer.email` | string | Trainer email |
+| `location.id` | number \| null | Location ID |
+| `location.name` | string \| null | Location name |
+| `location.city` | string \| null | City |
+
+---
+
 ## Public
 
 ### Health Check
@@ -43,16 +93,9 @@ No auth required.
 
 ---
 
-## Learner APIs
-
-All endpoints require the authenticated user to have role `LEARNER`.  
-Dev credentials — username: `rahul@example.com` / password: `rahul@example.com`
-
----
+## Course APIs
 
 ### 1. List All Courses
-
-Browse all courses.
 
 ```
 GET /api/all-courses
@@ -63,29 +106,26 @@ GET /api/all-courses
 **Response `200`**
 ```json
 {
-  "message": "Showing 8 available courses",
+  "message": "Showing 10 courses",
   "data": [
     {
       "id": 1,
       "title": "Java Basics",
-      "description": "Core Java for beginners",
       "trainingMode": "OFFLINE",
       "startDate": "2026-12-07",
       "endDate": "2026-12-11",
       "durationHours": 15.00,
       "status": "PUBLISHED",
-      "progressStatus": "IN_PROGRESS"
+      "progressStatus": "IN_PROGRESS",
+      "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+      "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
     },
     {
       "id": 6,
       "title": "React for Beginners",
-      "description": "Build UIs with React and hooks",
       "trainingMode": "ONLINE",
-      "startDate": "2026-12-08",
-      "endDate": "2026-12-12",
-      "durationHours": 10.00,
-      "status": "PUBLISHED",
-      "progressStatus": "IN_PROGRESS"
+      "trainer": { "id": 2, "name": "Arjun Roy", "email": "arjun@example.com" },
+      "location": null
     }
   ]
 }
@@ -96,36 +136,62 @@ GET /api/all-courses
 | Condition | Message |
 |-----------|---------|
 | Courses found | `"Showing 10 courses"` |
-| No courses | `"No courses are available at the moment"` |
-
-**`data[]` field reference**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | number | Course ID |
-| `title` | string | Course title |
-| `description` | string | Course description |
-| `trainingMode` | `ONLINE` \| `OFFLINE` | Delivery mode |
-| `startDate` | date | Course start date |
-| `endDate` | date | Course end date |
-| `durationHours` | decimal | Total hours for the course |
-| `status` | `DRAFT` \| `PUBLISHED` \| `ARCHIVED` | Current course status |
-| `progressStatus` | `NOT_STARTED` \| `IN_PROGRESS` \| `COMPLETED` | Course progress |
-
-> All courses are returned regardless of status. The learner can see `DRAFT`, `PUBLISHED`, and `ARCHIVED` courses. Only `PUBLISHED` courses can be enrolled in.
+| None | `"No courses are available at the moment"` |
 
 ---
 
-### 2. Enroll in a Course
+### 2. Get Course by ID
 
-Register the authenticated learner into a course.
+```
+GET /api/courses/{courseId}
+```
+
+**Auth:** Any authenticated user  
+**Path param:** `courseId`
+
+**Response `200`**
+```json
+{
+  "message": "Course fetched successfully",
+  "data": {
+    "id": 1,
+    "title": "Java Basics",
+    "description": "Core Java for beginners",
+    "trainingMode": "OFFLINE",
+    "startDate": "2026-12-07",
+    "endDate": "2026-12-11",
+    "durationHours": 15.00,
+    "status": "PUBLISHED",
+    "progressStatus": "IN_PROGRESS",
+    "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+    "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
+  }
+}
+```
+
+**Error responses**
+
+| Status | Message |
+|--------|---------|
+| `404` | `"Course not found"` |
+
+---
+
+## Learner APIs
+
+All endpoints require the authenticated user to have role `LEARNER`.  
+Dev credentials — username: `rahul@example.com` / password: `rahul@example.com`
+
+---
+
+### 3. Enroll in a Course
 
 ```
 POST /api/learner/courses/{courseId}/enroll
 ```
 
 **Auth:** LEARNER role required  
-**Path param:** `courseId` — ID of the course to enroll in  
+**Path param:** `courseId`  
 **Request body:** None
 
 **Response `201 Created`**
@@ -145,10 +211,10 @@ POST /api/learner/courses/{courseId}/enroll
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `enrollmentId` | number | Unique enrollment record ID |
-| `learnerId` | number | ID of the learner |
-| `courseId` | number | ID of the enrolled course |
-| `enrolledAt` | ISO 8601 timestamp | Exact time of enrollment |
+| `enrollmentId` | number | Enrollment record ID |
+| `learnerId` | number | Learner user ID |
+| `courseId` | number | Course ID |
+| `enrolledAt` | ISO 8601 timestamp | Time of enrollment |
 
 **Error responses**
 
@@ -161,9 +227,7 @@ POST /api/learner/courses/{courseId}/enroll
 
 ---
 
-### 3. My Enrolled Courses
-
-Returns full details of every course the learner has enrolled in.
+### 4. My Enrolled Courses
 
 ```
 GET /api/learner/my-courses
@@ -179,7 +243,7 @@ GET /api/learner/my-courses
     {
       "enrollmentId": 1,
       "enrolledAt": "2026-12-02T14:19:41.437855Z",
-      "courseId": 1,
+      "id": 1,
       "title": "Java Basics",
       "description": "Core Java for beginners",
       "trainingMode": "OFFLINE",
@@ -187,47 +251,27 @@ GET /api/learner/my-courses
       "endDate": "2026-12-11",
       "durationHours": 15.00,
       "status": "PUBLISHED",
-      "progressStatus": "IN_PROGRESS"
-    },
-    {
-      "enrollmentId": 2,
-      "enrolledAt": "2026-12-02T15:00:00.000000Z",
-      "courseId": 6,
-      "title": "React for Beginners",
-      "description": "Build UIs with React and hooks",
-      "trainingMode": "ONLINE",
-      "startDate": "2026-12-08",
-      "endDate": "2026-12-12",
-      "durationHours": 10.00,
-      "status": "PUBLISHED",
-      "progressStatus": "IN_PROGRESS"
+      "progressStatus": "IN_PROGRESS",
+      "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+      "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
     }
   ]
 }
 ```
 
+**Additional fields on top of Course Object**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `enrollmentId` | number | Enrollment record ID |
+| `enrolledAt` | ISO 8601 timestamp | When the learner enrolled |
+
 **Message variations**
 
 | Condition | Message |
 |-----------|---------|
-| Enrolled in courses | `"You are enrolled in 2 courses"` |
-| No enrollments | `"You have not enrolled in any courses yet"` |
-
-**`data[]` field reference**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `enrollmentId` | number | Unique enrollment record ID |
-| `enrolledAt` | ISO 8601 timestamp | When the learner enrolled |
-| `courseId` | number | Course ID |
-| `title` | string | Course title |
-| `description` | string | Course description |
-| `trainingMode` | `ONLINE` \| `OFFLINE` | Delivery mode |
-| `startDate` | date | Course start date |
-| `endDate` | date | Course end date |
-| `durationHours` | decimal | Total hours for the course |
-| `status` | `DRAFT` \| `PUBLISHED` \| `ARCHIVED` | Current course status |
-| `progressStatus` | `NOT_STARTED` \| `IN_PROGRESS` \| `COMPLETED` | Course progress |
+| Has enrollments | `"You are enrolled in 2 courses"` |
+| None | `"You have not enrolled in any courses yet"` |
 
 **Error responses**
 
@@ -238,9 +282,7 @@ GET /api/learner/my-courses
 
 ---
 
-### 4. Learner Dashboard
-
-Returns a stats summary and upcoming sessions for the learner.
+### 5. Learner Dashboard
 
 ```
 GET /api/learner/dashboard
@@ -285,11 +327,11 @@ GET /api/learner/dashboard
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `totalRegisteredCourses` | number | Total courses the learner has ever enrolled in |
-| `totalLearningHours` | decimal | Sum of `durationHours` across all enrolled courses |
-| `upcomingSessions` | array | Next 10 scheduled sessions (future `start_at`) from enrolled courses, ordered by start time |
+| `totalRegisteredCourses` | number | Total courses enrolled in |
+| `totalLearningHours` | decimal | Sum of `durationHours` across enrolled courses |
+| `upcomingSessions` | array | Next 10 scheduled sessions (future start time) from enrolled courses |
 
-**`upcomingSessions[]` field reference**
+**`upcomingSessions[]` fields**
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -297,7 +339,7 @@ GET /api/learner/dashboard
 | `courseId` | number | Parent course ID |
 | `courseTitle` | string | Parent course title |
 | `sessionTitle` | string | Session title |
-| `venue` | string \| null | Room/venue name — `null` for online sessions |
+| `venue` | string \| null | Room/venue — `null` for online |
 | `startAt` | ISO 8601 timestamp | Session start (UTC) |
 | `endAt` | ISO 8601 timestamp | Session end (UTC) |
 | `capacity` | number | Max participants |
@@ -311,33 +353,33 @@ GET /api/learner/dashboard
 
 ---
 
-## Enum Values Reference
+## Enum Reference
 
 ### Training Mode
 | Value | Meaning |
 |-------|---------|
-| `ONLINE` | Virtual / remote session |
+| `ONLINE` | Virtual / remote |
 | `OFFLINE` | In-person classroom |
 
 ### Course Status
 | Value | Meaning |
 |-------|---------|
-| `DRAFT` | Not yet published — not visible in catalog |
+| `DRAFT` | Not published |
 | `PUBLISHED` | Active and enrollable |
-| `ARCHIVED` | Closed — no new enrollments |
+| `ARCHIVED` | Closed |
 
-### Course Progress Status
+### Course Progress
 | Value | Meaning |
 |-------|---------|
-| `NOT_STARTED` | Course hasn't begun |
+| `NOT_STARTED` | Not started yet |
 | `IN_PROGRESS` | Currently running |
-| `COMPLETED` | Course finished |
+| `COMPLETED` | Finished |
 
 ### Session Status
 | Value | Meaning |
 |-------|---------|
 | `SCHEDULED` | Upcoming |
-| `ONGOING` | Currently in session |
+| `ONGOING` | In progress |
 | `COMPLETED` | Done |
 | `CANCELLED` | Cancelled |
 
@@ -350,16 +392,22 @@ GET /api/learner/dashboard
 | LEARNER | rahul@example.com | rahul@example.com |
 | LEARNER | sneha@example.com | sneha@example.com |
 | LEARNER | amit@example.com | amit@example.com |
+| LEARNER | pooja@example.com | pooja@example.com |
+| LEARNER | nikhil@example.com | nikhil@example.com |
+| LEARNER | divya@example.com | divya@example.com |
 | TRAINER | ananya@example.com | ananya@example.com |
 | TRAINER | arjun@example.com | arjun@example.com |
+| TRAINER | priya@example.com | priya@example.com |
+| TRAINER | karan@example.com | karan@example.com |
 
-> Password = email is a dev-only placeholder. Real authentication will replace this.
+> Password = email is a dev-only placeholder.
 
 ---
 
 ## Notes
 
-- All timestamps are returned in **UTC (ISO 8601)** format.
-- Dates (`startDate`, `endDate`) are returned as `YYYY-MM-DD`.
-- The `venue` field is `null` for `ONLINE` sessions.
-- Dashboard `upcomingSessions` only includes sessions with `status = SCHEDULED` and `start_at > NOW()`.
+- All timestamps are UTC in ISO 8601 format.
+- Dates (`startDate`, `endDate`) are `YYYY-MM-DD`.
+- `location` is `null` for `ONLINE` courses/sessions.
+- Dashboard `upcomingSessions` only shows `SCHEDULED` sessions with `start_at > NOW()`, max 10.
+- Only `PUBLISHED` courses can be enrolled in — `DRAFT`/`ARCHIVED` return `404`.

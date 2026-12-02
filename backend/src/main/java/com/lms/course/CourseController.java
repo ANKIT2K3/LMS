@@ -5,6 +5,7 @@ import com.lms.learner.LearnerCatalogService;
 import com.lms.learner.LearnerCatalogService.CourseSummary;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -23,5 +24,11 @@ public class CourseController {
                 ? "No courses are available at the moment"
                 : "Showing " + data.size() + " course" + (data.size() == 1 ? "" : "s");
         return ApiResponse.of(message, data);
+    }
+
+    @GetMapping("/api/courses/{courseId}")
+    public ApiResponse<CourseSummary> getCourseById(@PathVariable Long courseId) {
+        CourseSummary data = catalog.getCourseById(courseId);
+        return ApiResponse.of("Course fetched successfully", data);
     }
 }
