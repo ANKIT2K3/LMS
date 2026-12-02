@@ -1,6 +1,7 @@
 import { paths } from '@/app/paths'
 import { Badge, ButtonLink, Card, CardBody, CardHeader } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthContext'
+import { useNavigate } from 'react-router-dom'
 import './learner.css'
 
 export function LearnerDashboard() {
@@ -38,10 +39,12 @@ function LearnerProgress() {
 }
 
 export function LearnerCatalogPage() {
+  const navigate = useNavigate()
+
   return (
     <div className="workspace-stack">
       <header className="workspace-intro"><h1>Course catalog</h1><p>Browse courses and training sessions.</p></header>
-      <Card>
+      <Card style={{ cursor: 'pointer' }} onClick={() => navigate(`${paths.learner}/catalog/java-basics`)}>
         <CardHeader title="Java Basics" action={<Badge>Sample course</Badge>} />
         <CardBody><p>Practice core Java concepts in an instructor-led course.</p></CardBody>
       </Card>
