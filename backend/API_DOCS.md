@@ -73,7 +73,49 @@ All course-related endpoints return this structure:
 
 ---
 
-## Public
+## Session Object
+
+Both session endpoints return this structure:
+
+```json
+{
+  "sessionId": 4,
+  "title": "Java Basics - Exception Handling",
+  "venue": "Room 101",
+  "startAt": "2026-12-10T04:30:00Z",
+  "endAt": "2026-12-10T07:30:00Z",
+  "capacity": 30,
+  "status": "SCHEDULED",
+  "course": {
+    "id": 1,
+    "title": "Java Basics",
+    "description": "Core Java for beginners",
+    "trainingMode": "OFFLINE",
+    "startDate": "2026-12-07",
+    "endDate": "2026-12-11",
+    "durationHours": 15.00,
+    "status": "PUBLISHED",
+    "progressStatus": "IN_PROGRESS",
+    "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+    "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
+  }
+}
+```
+
+> `venue` is `null` for online sessions. `course.location` is `null` for online courses.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sessionId` | number | Session ID |
+| `title` | string | Session title |
+| `venue` | string \| null | Room/venue — `null` for online |
+| `startAt` | ISO 8601 timestamp | Session start (UTC) |
+| `endAt` | ISO 8601 timestamp | Session end (UTC) |
+| `capacity` | number | Max participants |
+| `status` | `SCHEDULED` \| `ONGOING` \| `COMPLETED` \| `CANCELLED` | Session status |
+| `course` | object | Full course details (see Course Object) |
+
+---
 
 ### Health Check
 
@@ -350,6 +392,124 @@ GET /api/learner/dashboard
 |--------|---------|
 | `401` | — |
 | `403` | `"Only learners can view their dashboard"` |
+
+---
+
+### 6. My Upcoming Sessions
+
+Returns all future `SCHEDULED` sessions from courses the learner is enrolled in, ordered by start time.
+
+```
+GET /api/learner/sessions/upcoming
+```
+
+**Auth:** LEARNER role required
+
+**Response `200`**
+```json
+{
+  "message": "You have 3 upcoming sessions",
+  "data": [
+    {
+      "sessionId": 4,
+      "title": "Java Basics - Exception Handling",
+      "venue": "Room 101",
+      "startAt": "2026-12-10T04:30:00Z",
+      "endAt": "2026-12-10T07:30:00Z",
+      "capacity": 30,
+      "status": "SCHEDULED",
+      "course": {
+        "id": 1,
+        "title": "Java Basics",
+        "description": "Core Java for beginners",
+        "trainingMode": "OFFLINE",
+        "startDate": "2026-12-07",
+        "endDate": "2026-12-11",
+        "durationHours": 15.00,
+        "status": "PUBLISHED",
+        "progressStatus": "IN_PROGRESS",
+        "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+        "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
+      }
+    },
+    {
+      "sessionId": 10,
+      "title": "React - Routing & Forms",
+      "venue": null,
+      "startAt": "2026-12-11T05:30:00Z",
+      "endAt": "2026-12-11T07:30:00Z",
+      "capacity": 50,
+      "status": "SCHEDULED",
+      "course": {
+        "id": 6,
+        "title": "React for Beginners",
+        "trainingMode": "ONLINE",
+        "location": null
+      }
+    }
+  ]
+}
+```
+
+**Message variations**
+
+| Condition | Message |
+|-----------|---------|
+| Has sessions | `"You have 3 upcoming sessions"` |
+| None | `"No upcoming sessions"` |
+
+**Error responses**
+
+| Status | Message |
+|--------|---------|
+| `401` | — |
+| `403` | `"Only learners can view sessions"` |
+
+---
+
+### 7. Get Session by ID
+
+```
+GET /api/learner/sessions/{sessionId}
+```
+
+**Auth:** Any authenticated user  
+**Path param:** `sessionId`
+
+**Response `200`**
+```json
+{
+  "message": "Session fetched successfully",
+  "data": {
+    "sessionId": 4,
+    "title": "Java Basics - Exception Handling",
+    "venue": "Room 101",
+    "startAt": "2026-12-10T04:30:00Z",
+    "endAt": "2026-12-10T07:30:00Z",
+    "capacity": 30,
+    "status": "SCHEDULED",
+    "course": {
+      "id": 1,
+      "title": "Java Basics",
+      "description": "Core Java for beginners",
+      "trainingMode": "OFFLINE",
+      "startDate": "2026-12-07",
+      "endDate": "2026-12-11",
+      "durationHours": 15.00,
+      "status": "PUBLISHED",
+      "progressStatus": "IN_PROGRESS",
+      "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+      "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
+    }
+  }
+}
+```
+
+**Error responses**
+
+| Status | Message |
+|--------|---------|
+| `404` | `"Session not found"` |
 
 ---
 
