@@ -219,6 +219,57 @@ GET /api/courses/{courseId}
 
 ---
 
+### 3. Get Sessions for a Course
+
+Returns all sessions for a course ordered by start time.
+
+```
+GET /api/courses/{courseId}/sessions
+```
+
+**Auth:** Any authenticated user  
+**Path param:** `courseId`
+
+**Response `200`**
+```json
+{
+  "message": "5 sessions found",
+  "data": [
+    {
+      "sessionId": 1,
+      "title": "Java Basics - Intro & Setup",
+      "venue": "Room 101",
+      "startAt": "2026-12-07T04:30:00Z",
+      "endAt": "2026-12-07T07:30:00Z",
+      "capacity": 30,
+      "status": "COMPLETED",
+      "course": {
+        "id": 1,
+        "title": "Java Basics",
+        "description": "Core Java for beginners",
+        "trainingMode": "OFFLINE",
+        "startDate": "2026-12-07",
+        "endDate": "2026-12-11",
+        "durationHours": 15.00,
+        "status": "PUBLISHED",
+        "progressStatus": "IN_PROGRESS",
+        "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+        "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
+      }
+    }
+  ]
+}
+```
+
+**Message variations**
+
+| Condition | Message |
+|-----------|---------|
+| Sessions found | `"5 sessions found"` |
+| None | `"No sessions found for this course"` |
+
+---
+
 ## Learner APIs
 
 All endpoints require the authenticated user to have role `LEARNER`.  
