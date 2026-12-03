@@ -20,19 +20,38 @@ DECLARE
 BEGIN
 
     -- -------------------------------------------------------------------------
-    -- LOCATIONS
+    -- LOCATIONS — Deloitte India offices
     -- -------------------------------------------------------------------------
     INSERT INTO locations (location_name, address, city_name)
-    VALUES ('Kolkata Training Centre', '12 Park Street', 'KOLKATA')
+    VALUES ('Deloitte Kolkata', 'Bengal Intelligent Park, Block EP & GP, Sector V, Salt Lake', 'KOLKATA')
     RETURNING location_id INTO kolkata_id;
 
     INSERT INTO locations (location_name, address, city_name)
-    VALUES ('Mumbai Learning Hub', '5 Nariman Point', 'MUMBAI')
+    VALUES ('Deloitte Mumbai', 'Indiabulls Finance Centre, Tower 3, Senapati Bapat Marg, Elphinstone Road', 'MUMBAI')
     RETURNING location_id INTO mumbai_id;
 
     INSERT INTO locations (location_name, address, city_name)
-    VALUES ('Delhi Tech Campus', '88 Connaught Place', 'DELHI')
+    VALUES ('Deloitte Delhi', 'One India Bulls Centre, Tower 1, Jupiter Mills Compound, 841 Senapati Bapat Marg', 'DELHI')
     RETURNING location_id INTO delhi_id;
+
+    -- Additional Deloitte India locations (not used in courses above but available for future use)
+    INSERT INTO locations (location_name, address, city_name)
+    VALUES ('Deloitte Bengaluru', 'Prestige Trade Tower, Level 19, 46 Palace Road', 'BENGALURU');
+
+    INSERT INTO locations (location_name, address, city_name)
+    VALUES ('Deloitte Hyderabad', 'Deloitte Centre, Hitech City, Madhapur', 'HYDERABAD');
+
+    INSERT INTO locations (location_name, address, city_name)
+    VALUES ('Deloitte Pune', 'ICC Trade Tower, B Wing, Senapati Bapat Road', 'PUNE');
+
+    INSERT INTO locations (location_name, address, city_name)
+    VALUES ('Deloitte Chennai', 'ASV Ramana Towers, 52 Venkatnarayana Road, T. Nagar', 'CHENNAI');
+
+    INSERT INTO locations (location_name, address, city_name)
+    VALUES ('Deloitte Noida', 'Plot No. 7-B, Sector 125, Noida', 'NOIDA');
+
+    INSERT INTO locations (location_name, address, city_name)
+    VALUES ('Deloitte Ahmedabad', '19 & 20 Liverpool House, Paldi', 'AHMEDABAD');
 
     -- -------------------------------------------------------------------------
     -- TRAINERS
