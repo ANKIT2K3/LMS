@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/services/api'
 import './learner.css'
+//import './learner.css'
 import './dashboard.css'
 
 const monthlyProgress = [
@@ -267,17 +268,17 @@ function UpcomingSession({ name, date, location, format, icon: Icon }: {
   )
 }
 
-function LearnerProgress() {
-  return (
-    <Card>
-      <CardHeader title="Learning progress" action={<Badge>Sample data</Badge>} />
-      <CardBody className="learner-progress">
-        <div><strong>Java Basics</strong><span>2 of 5 lessons complete</span></div>
-        <progress className="ui-progress" value={2} max={5} aria-label="Java Basics lessons complete" />
-      </CardBody>
-    </Card>
-  )
-}
+// function LearnerProgress() {
+//   return (
+//     <Card>
+//       <CardHeader title="Learning progress" action={<Badge>Sample data</Badge>} />
+//       <CardBody className="learner-progress">
+//         <div><strong>Java Basics</strong><span>2 of 5 lessons complete</span></div>
+//         <progress className="ui-progress" value={2} max={5} aria-label="Java Basics lessons complete" />
+//       </CardBody>
+//     </Card>
+//   )
+// }
 
 export function LearnerCatalogPage() {
   const navigate = useNavigate()
@@ -292,12 +293,12 @@ export function LearnerCatalogPage() {
   )
 }
 
-export function LearnerLearningPage() {
-  return (
-    <div className="workspace-stack">
-      <header className="workspace-intro"><h1>My learning</h1><p>See your courses and track lesson progress.</p></header>
-      <LearnerProgress />
-      <div><ButtonLink to={`${paths.learner}/catalog`} variant="ghost">Browse catalog</ButtonLink></div>
-    </div>
-  )
-}
+// export function LearnerLearningPage() {
+//   return (
+//     <div className="workspace-stack">
+//       <header className="workspace-intro"><h1>My learning</h1><p>See your courses and track lesson progress.</p></header>
+//       <LearnerProgress />
+//       <div><ButtonLink to={`${paths.learner}/catalog`} variant="ghost">Browse catalog</ButtonLink></div>
+//     </div>
+//   )
+// }
