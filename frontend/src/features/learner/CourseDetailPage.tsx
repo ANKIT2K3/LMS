@@ -34,6 +34,16 @@ interface CourseDetail {
   location: LocationInfo | null
 }
 
+interface SessionItem {
+  sessionId: number
+  title: string
+  venue: string | null
+  startAt: string
+  endAt: string
+  capacity: number
+  status: string
+}
+
 type PageState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -62,6 +72,7 @@ export function CourseDetailPage() {
   const { courseId } = useParams<{ courseId: string }>()
   const navigate = useNavigate()
   const [state, setState] = useState<PageState>({ status: 'loading' })
+  const [sessions, setSessions] = useState<SessionItem[]>([])
   const [saved, setSaved] = useState(false)
   const [expanded, setExpanded] = useState(true)
   const [enrolling, setEnrolling] = useState(false)
@@ -74,10 +85,12 @@ export function CourseDetailPage() {
     Promise.all([
       api.get<{ message: string; data: CourseDetail }>(`/courses/${courseId}`),
       api.get<{ message: string; data: { courseId: number }[] }>('/learner/my-courses'),
+      api.get<{ message: string; data: SessionItem[] }>(`/courses/${courseId}/sessions`),
     ])
-      .then(([courseRes, enrolledRes]) => {
+      .then(([courseRes, enrolledRes, sessionsRes]) => {
         const alreadyEnrolled = enrolledRes.data.data.some(e => String(e.courseId) === courseId)
         if (alreadyEnrolled) setEnrollMessage('You are already enrolled in this course')
+        setSessions(sessionsRes.data.data)
         setState({ status: 'ok', course: courseRes.data.data })
       })
       .catch(() => setState({ status: 'error', message: 'Course not found.' }))
@@ -205,7 +218,7 @@ export function CourseDetailPage() {
               <h2>Course Content</h2>
               <p>Explore the modules included in this course.</p>
             </div>
-            <span>{totalModules} Modules</span>
+            <span>{sessions.length} Session{sessions.length === 1 ? '' : 's'}</span>
           </div>
 
           <div className="course-module-card">
@@ -226,28 +239,34 @@ export function CourseDetailPage() {
 
             {expanded && (
               <div className="course-module-list">
-                {[
-                  { id: 1, title: 'Introduction & Setup', duration: '45 min' },
-                  { id: 2, title: 'Core Concepts', duration: '1h 20 min' },
-                  { id: 3, title: 'Advanced Topics', duration: '1h 10 min' },
-                  { id: 4, title: 'Practical Exercises', duration: '55 min' },
-                  { id: 5, title: 'Assessment', duration: '40 min' },
-                  { id: 6, title: 'Final Project', duration: '2h' },
-                ].map((lesson, i) => {
-                  const done = i < completedModules
+                {sessions.length === 0 ? (
+                  <div className="course-module">
+                    <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--text-control)' }}>
+                      No sessions scheduled yet.
+                    </p>
+                  </div>
+                ) : sessions.map((session, i) => {
+                  const done = session.status === 'COMPLETED'
+                  const ongoing = session.status === 'ONGOING'
+                  const dateStr = new Date(session.startAt).toLocaleDateString('en-IN', {
+                    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+                  })
                   return (
-                    <div className="course-module" key={lesson.id}>
+                    <div className="course-module" key={session.sessionId}>
                       <div className="course-module__icon">
                         {done ? <CheckCircle2 size={21} /> : <PlayCircle size={21} />}
                       </div>
                       <div className="course-module__info">
-                        <h4>{lesson.id}. {lesson.title}</h4>
-                        <span><Clock3 size={13} /> {lesson.duration}</span>
+                        <h4>{i + 1}. {session.title}</h4>
+                        <span>
+                          <Clock3 size={13} /> {dateStr}
+                          {session.venue && <> · {session.venue}</>}
+                        </span>
                       </div>
                       <span className={done
                         ? 'course-module__status course-module__status--done'
-                        : 'course-module__status'}>
-                        {done ? 'Completed' : 'Not started'}
+                        : ongoing ? 'course-module__status' : 'course-module__status'}>
+                        {done ? 'Completed' : ongoing ? 'Ongoing' : 'Scheduled'}
                       </span>
                     </div>
                   )
