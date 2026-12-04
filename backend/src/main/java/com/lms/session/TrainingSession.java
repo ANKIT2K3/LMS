@@ -1,24 +1,41 @@
 package com.lms.session;
 
+import java.time.Instant;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import com.lms.course.Course;
+import com.lms.lookup.Lookup;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.Instant;
+import lombok.AccessLevel;
 import lombok.Getter;
-import org.hibernate.annotations.Immutable;
+import lombok.Setter;
 
+/** An offline class: a dated, timed, venue-based session of an OFFLINE course. */
 @Entity
-@Immutable
 @Getter
+@Setter
 @Table(name = "sessions")
 public class TrainingSession {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "session_id")
+    @Setter(AccessLevel.NONE)
     private Long id;
 
-    @Column(name = "course_id", nullable = false)
-    private Long courseId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "course_id", nullable = false)
+    private Course course;
 
     @Column(name = "trainer_id", nullable = false)
     private Long trainerId;
@@ -38,6 +55,30 @@ public class TrainingSession {
     @Column
     private Integer capacity;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "status_id", nullable = false)
+    private Lookup status;
+
+    @Column(name = "cancel_reason")
+    private String cancelReason;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
     protected TrainingSession() {
+    }
+
+    public static TrainingSession create() {
+        return new TrainingSession();
+    }
+
+    /** Keeps existing callers (TrainerSessionService) working; does not load the course. */
+    public Long getCourseId() {
+        return course.getId();
     }
 }
