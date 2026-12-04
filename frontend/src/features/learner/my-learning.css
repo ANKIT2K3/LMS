@@ -4,14 +4,16 @@
   gap: var(--space-5);
 }
 
-.my-learning__intro {
+.workspace-intro.my-learning__intro {
   display: flex;
-  align-items: flex-end;
+  flex-direction: row;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
 }
 
 .my-learning__intro-copy {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -146,7 +148,7 @@
 /* ── Responsive layout ───────────────────────────────────────── */
 
 @media (max-width: 48rem) {
-  .my-learning__intro {
+  .workspace-intro.my-learning__intro {
     align-items: stretch;
     flex-direction: column;
     gap: var(--space-3);

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Bookmark,
   BookmarkCheck,
+  CalendarDays,
   CheckCircle2,
   Clock3,
   PlayCircle,
@@ -55,6 +56,16 @@ function decorationLabel(title: string): string {
     .split(/[\s&]+/)
     .find(w => w.length > 2 && !stopWords.has(w.toLowerCase()))
   return (word ?? title.split(' ')[0] ?? 'LEARN').toUpperCase()
+}
+
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return dateStr
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(d)
 }
 
 function categoryLabel(mode: string, location: LocationInfo | null) {
@@ -159,6 +170,7 @@ export function CourseDetailPage() {
           )}
 
           <div className="course-meta">
+            <span><CalendarDays size={16} /> {formatDate(course.startDate)} → {formatDate(course.endDate)}</span>
             <span><Clock3 size={16} /> {course.durationHours} Hours</span>
             <span><Award size={16} /> {progressLabel[course.progressStatus] ?? course.progressStatus}</span>
             <span><Star size={16} fill="currentColor" /> 4.9 Rating</span>
@@ -229,7 +241,6 @@ export function CourseDetailPage() {
             >
               <div>
                 <h3>Course Curriculum</h3>
-                <p>{course.startDate} → {course.endDate}</p>
               </div>
               <ChevronDown
                 size={20}
@@ -312,8 +323,7 @@ export function CourseDetailPage() {
           <div className="course-skills__note">
             <Award size={22} />
             <div>
-              <strong>{course.startDate} → {course.endDate}</strong>
-              <p>{course.durationHours} hours total</p>
+              <strong>{course.durationHours} hours total</strong>
             </div>
           </div>
         </aside>

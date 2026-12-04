@@ -48,6 +48,14 @@
 .catalog__empty--error { color: var(--color-danger); }
 
 /* ── Filter chips ─────────────────────────────────────────────────── */
+.catalog__filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
