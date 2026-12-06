@@ -1,16 +1,18 @@
 package com.lms.trainer;
 
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
 import com.lms.course.CourseContent;
 import com.lms.course.CourseContentRepository;
 import com.lms.course.CourseContentResponse;
 import com.lms.course.TrainingMode;
-import java.util.List;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 /** Recorded lessons for ONLINE courses. */
 @Service
@@ -64,7 +66,7 @@ public class TrainerContentService {
     }
 
     private void requireOnline(Course course) {
-        if (!TrainingMode.ONLINE.name().equals(course.getTrainingMode().getCode())) {
+        if (course.getTrainingMode() != TrainingMode.ONLINE) {
             throw TrainerCourseService.badRequest("Recorded content can only be added to online courses");
         }
     }

@@ -15,19 +15,19 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
 
     TrainingSession saveAndFlush(TrainingSession session);
 
-    @EntityGraph(attributePaths = {"course", "status"})
+    @EntityGraph(attributePaths = {"course"})
     Optional<TrainingSession> findByIdAndTrainerId(Long id, Long trainerId);
 
-    @EntityGraph(attributePaths = {"course", "status"})
+    @EntityGraph(attributePaths = {"course"})
     List<TrainingSession> findDetailedByTrainerIdOrderByStartAtAscIdAsc(Long trainerId);
 
-    @EntityGraph(attributePaths = {"course", "status"})
+    @EntityGraph(attributePaths = {"course"})
     List<TrainingSession> findByCourse_IdOrderByStartAtAscIdAsc(Long courseId);
 
-    @EntityGraph(attributePaths = {"course", "status"})
+    @EntityGraph(attributePaths = {"course"})
     @Query("""
             SELECT s FROM TrainingSession s
-            WHERE s.trainerId = :trainerId AND s.startAt >= :from AND s.status.code = 'SCHEDULED'
+            WHERE s.trainerId = :trainerId AND s.startAt >= :from AND s.status = com.lms.session.SessionStatus.SCHEDULED
             ORDER BY s.startAt, s.id
             """)
     List<TrainingSession> findUpcoming(@Param("trainerId") Long trainerId, @Param("from") Instant from,
@@ -36,7 +36,7 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     /** Scheduled sessions of this trainer that overlap [start, end), ignoring the session with excludeId. */
     @Query("""
             SELECT COUNT(s) FROM TrainingSession s
-            WHERE s.trainerId = :trainerId AND s.status.code = 'SCHEDULED'
+            WHERE s.trainerId = :trainerId AND s.status = com.lms.session.SessionStatus.SCHEDULED
               AND s.startAt < :end AND s.endAt > :start AND s.id <> :excludeId
             """)
     long countOverlapping(@Param("trainerId") Long trainerId, @Param("start") Instant start,

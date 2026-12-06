@@ -12,36 +12,33 @@ import org.springframework.web.server.ResponseStatusException;
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
 import com.lms.course.TrainingMode;
-import com.lms.lookup.LookupService;
 import com.lms.session.SessionResponse;
+import com.lms.session.SessionStatus;
 import com.lms.session.TrainingSession;
 import com.lms.session.TrainingSessionRepository;
 
 /** Venue/date/time scheduling of offline classes. */
 @Service
 public class TrainerScheduleService {
-    private static final String SCHEDULED = "SCHEDULED";
 
     private final TrainingSessionRepository sessions;
     private final CourseAccess access;
-    private final LookupService lookups;
 
-    public TrainerScheduleService(TrainingSessionRepository sessions, CourseAccess access, LookupService lookups) {
+    public TrainerScheduleService(TrainingSessionRepository sessions, CourseAccess access) {
         this.sessions = sessions;
         this.access = access;
-        this.lookups = lookups;
     }
 
     @Transactional
     public SessionResponse schedule(UserAccount trainer, Long courseId, SessionRequest r) {
         Course course = access.requireEditable(trainer, courseId);
-        if (!TrainingMode.OFFLINE.name().equals(course.getTrainingMode().getCode())) {
+        if (!TrainingMode.OFFLINE.name().equals(course.getTrainingMode() != TrainingMode.OFFLINE)) {
             throw TrainerCourseService.badRequest("Classes can only be scheduled for offline courses");
         }
         TrainingSession session = TrainingSession.create();
         session.setCourse(course);
         session.setTrainerId(trainer.getId());
-        session.setStatus(lookups.get(LookupService.SESSION_STATUS, SCHEDULED));
+        session.setStatus(SessionStatus.SCHEDULED);
         apply(session, course, trainer, r, 0L);
         return SessionResponse.from(sessions.saveAndFlush(session));
     }
@@ -71,7 +68,7 @@ public class TrainerScheduleService {
     @Transactional
     public SessionResponse cancel(UserAccount trainer, Long sessionId, String reason) {
         TrainingSession session = requireScheduled(trainer, sessionId);
-        session.setStatus(lookups.get(LookupService.SESSION_STATUS, "CANCELLED"));
+        session.setStatus(SessionStatus.CANCELLED);
         session.setCancelReason(reason.trim());
         return SessionResponse.from(sessions.saveAndFlush(session));
     }
@@ -79,14 +76,14 @@ public class TrainerScheduleService {
     @Transactional
     public SessionResponse complete(UserAccount trainer, Long sessionId) {
         TrainingSession session = requireScheduled(trainer, sessionId);
-        session.setStatus(lookups.get(LookupService.SESSION_STATUS, "COMPLETED"));
+        session.setStatus(SessionStatus.COMPLETED);
         return SessionResponse.from(sessions.saveAndFlush(session));
     }
 
     private TrainingSession requireScheduled(UserAccount trainer, Long sessionId) {
         TrainingSession session = sessions.findByIdAndTrainerId(sessionId, trainer.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
-        if (!SCHEDULED.equals(session.getStatus().getCode())) {
+        if (session.getStatus() != SessionStatus.SCHEDULED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled sessions can be changed");
         }
         return session;

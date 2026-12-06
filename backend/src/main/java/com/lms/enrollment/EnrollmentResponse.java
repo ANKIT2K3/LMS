@@ -8,6 +8,6 @@ public record EnrollmentResponse(Long enrollmentId, Long courseId, String course
     public static EnrollmentResponse from(Enrollment e) {
         return new EnrollmentResponse(e.getId(), e.getCourse().getId(), e.getCourse().getTitle(),
                 e.getLearner().getId(), e.getLearner().getFullName(), e.getLearner().getEmail(),
-                e.getProgressStatus().getCode(), e.getAssignedAt(), e.getCompletedAt());
+                e.getProgressStatus().name(), e.getAssignedAt(), e.getCompletedAt());
     }
 }

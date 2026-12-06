@@ -1,20 +1,24 @@
 package com.lms.trainer;
 
-import com.lms.auth.UserAccount;
-import com.lms.common.CodeCount;
-import com.lms.course.CourseRepository;
-import com.lms.enrollment.CourseProgressCount;
-import com.lms.enrollment.EnrollmentRepository;
-import com.lms.session.SessionResponse;
-import com.lms.session.TrainingSessionRepository;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.lms.auth.UserAccount;
+import com.lms.course.CourseRepository;
+import com.lms.course.CourseStatus;
+import com.lms.enrollment.CourseProgressCount;
+import com.lms.enrollment.EnrollmentRepository;
+import com.lms.enrollment.ProgressStatus;
+import com.lms.session.SessionResponse;
+import com.lms.session.TrainingSessionRepository;
 
 @Service
 public class TrainerDashboardService {
@@ -40,16 +44,18 @@ public class TrainerDashboardService {
     public DashboardResponse dashboard(UserAccount trainer) {
         Long id = trainer.getId();
 
-        Map<String, Long> byStatus = toMap(courses.statusCountsForTrainer(id));
-        long draft = byStatus.getOrDefault("DRAFT", 0L);
-        long published = byStatus.getOrDefault("PUBLISHED", 0L);
-        long archived = byStatus.getOrDefault("ARCHIVED", 0L);
+        Map<CourseStatus, Long> byStatus = new EnumMap<>(CourseStatus.class);
+        courses.statusCountsForTrainer(id).forEach(c -> byStatus.put(c.status(), c.count()));
+        long draft = byStatus.getOrDefault(CourseStatus.DRAFT, 0L);
+        long published = byStatus.getOrDefault(CourseStatus.PUBLISHED, 0L);
+        long archived = byStatus.getOrDefault(CourseStatus.ARCHIVED, 0L);
         var courseSummary = new DashboardResponse.CourseSummary(draft + published + archived, draft, published, archived);
 
-        Map<String, Long> progress = toMap(enrollments.progressCountsForTrainer(id));
-        long notStarted = progress.getOrDefault("NOT_STARTED", 0L);
-        long inProgress = progress.getOrDefault("IN_PROGRESS", 0L);
-        long completed = progress.getOrDefault("COMPLETED", 0L);
+        Map<ProgressStatus, Long> progress = new EnumMap<>(ProgressStatus.class);
+        enrollments.progressCountsForTrainer(id).forEach(c -> progress.put(c.status(), c.count()));
+        long notStarted = progress.getOrDefault(ProgressStatus.NOT_STARTED, 0L);
+        long inProgress = progress.getOrDefault(ProgressStatus.IN_PROGRESS, 0L);
+        long completed  = progress.getOrDefault(ProgressStatus.COMPLETED, 0L);
         long total = notStarted + inProgress + completed;
         double rate = total == 0 ? 0.0 : Math.round(completed * 1000.0 / total) / 10.0;
         var learnerSummary = new DashboardResponse.LearnerSummary(enrollments.distinctLearnersForTrainer(id),
@@ -62,24 +68,17 @@ public class TrainerDashboardService {
                 courseProgress(enrollments.courseProgressForTrainer(id)), upcoming);
     }
 
-    private static Map<String, Long> toMap(List<CodeCount> counts) {
-        Map<String, Long> map = new HashMap<>();
-        counts.forEach(c -> map.put(c.code(), c.count()));
-        return map;
-    }
-
     private static List<DashboardResponse.CourseProgress> courseProgress(List<CourseProgressCount> rows) {
         Map<Long, long[]> perCourse = new LinkedHashMap<>();   // [notStarted, inProgress, completed]
         Map<Long, String> titles = new HashMap<>();
         for (CourseProgressCount r : rows) {
             titles.put(r.courseId(), r.title());
             long[] c = perCourse.computeIfAbsent(r.courseId(), k -> new long[3]);
-            switch (r.code()) {
-                case "NOT_STARTED" -> c[0] += r.count();
-                case "IN_PROGRESS" -> c[1] += r.count();
-                case "COMPLETED" -> c[2] += r.count();
-                default -> { }
-            }
+            switch (r.status()) {
+                case NOT_STARTED -> c[0] += r.count();
+                case IN_PROGRESS -> c[1] += r.count();
+                case COMPLETED   -> c[2] += r.count();
+    }
         }
         return perCourse.entrySet().stream()
                 .map(e -> new DashboardResponse.CourseProgress(e.getKey(), titles.get(e.getKey()),

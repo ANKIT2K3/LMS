@@ -7,7 +7,7 @@ public record SessionResponse(Long id, Long courseId, String courseTitle, String
                               String cancelReason) {
     public static SessionResponse from(TrainingSession s) {
         return new SessionResponse(s.getId(), s.getCourse().getId(), s.getCourse().getTitle(), s.getTitle(),
-                s.getVenue(), s.getStartAt(), s.getEndAt(), s.getCapacity(), s.getStatus().getCode(),
+                s.getVenue(), s.getStartAt(), s.getEndAt(), s.getCapacity(), s.getStatus().name(),
                 s.getCancelReason());
     }
 }

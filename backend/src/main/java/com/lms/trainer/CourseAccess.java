@@ -1,12 +1,13 @@
 package com.lms.trainer;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
 import com.lms.course.CourseRepository;
 import com.lms.course.CourseStatus;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 /** Ownership checks shared by every trainer service. */
 @Component
@@ -25,7 +26,7 @@ public class CourseAccess {
 
     public Course requireEditable(UserAccount trainer, Long courseId) {
         Course course = requireOwned(trainer, courseId);
-        if (CourseStatus.ARCHIVED.name().equals(course.getStatus().getCode())) {
+        if (course.getStatus() == CourseStatus.ARCHIVED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Archived courses cannot be changed");
         }
         return course;

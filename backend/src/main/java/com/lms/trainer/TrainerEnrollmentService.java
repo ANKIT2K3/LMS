@@ -1,5 +1,19 @@
 package com.lms.trainer;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.lms.auth.UserAccount;
 import com.lms.common.LikePatterns;
 import com.lms.course.Course;
@@ -8,20 +22,6 @@ import com.lms.enrollment.Enrollment;
 import com.lms.enrollment.EnrollmentRepository;
 import com.lms.enrollment.EnrollmentResponse;
 import com.lms.enrollment.ProgressStatus;
-import com.lms.lookup.Lookup;
-import com.lms.lookup.LookupService;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 /** Assigning courses to learners and tracking their completion status. */
 @Service
@@ -31,14 +31,12 @@ public class TrainerEnrollmentService {
     private final EnrollmentRepository enrollments;
     private final LearnerDirectoryRepository learners;
     private final CourseAccess access;
-    private final LookupService lookups;
 
     public TrainerEnrollmentService(EnrollmentRepository enrollments, LearnerDirectoryRepository learners,
-                                    CourseAccess access, LookupService lookups) {
+                                    CourseAccess access) {
         this.enrollments = enrollments;
         this.learners = learners;
         this.access = access;
-        this.lookups = lookups;
     }
 
     @Transactional(readOnly = true)
@@ -50,11 +48,10 @@ public class TrainerEnrollmentService {
     @Transactional
     public AssignmentResult assign(UserAccount trainer, Long courseId, List<Long> learnerIds) {
         Course course = access.requireOwned(trainer, courseId);
-        if (!CourseStatus.PUBLISHED.name().equals(course.getStatus().getCode())) {
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Only published courses can be assigned to learners");
         }
-        Lookup notStarted = lookups.get(LookupService.PROGRESS_STATUS, ProgressStatus.NOT_STARTED.name());
         var ids = new LinkedHashSet<>(learnerIds);
         Map<Long, UserAccount> found = learners.findActiveLearnersByIds(ids).stream()
                 .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
@@ -72,7 +69,7 @@ public class TrainerEnrollmentService {
                 e.setCourse(course);
                 e.setLearner(learner);
                 e.setAssignedBy(trainer);
-                e.setProgressStatus(notStarted);
+                e.setProgressStatus(ProgressStatus.NOT_STARTED);
                 e.setAssignedAt(Instant.now());
                 assigned.add(EnrollmentResponse.from(enrollments.saveAndFlush(e)));
             }
@@ -92,14 +89,14 @@ public class TrainerEnrollmentService {
     public List<EnrollmentResponse> progress(UserAccount trainer, Long courseId, ProgressStatus status) {
         return enrollments.findByCourse_Trainer_IdOrderByAssignedAtDescIdDesc(trainer.getId()).stream()
                 .filter(e -> courseId == null || e.getCourse().getId().equals(courseId))
-                .filter(e -> status == null || e.getProgressStatus().getCode().equals(status.name()))
+                .filter(e -> status == null || e.getProgressStatus() == status)
                 .map(EnrollmentResponse::from).toList();
     }
 
     @Transactional
     public EnrollmentResponse updateProgress(UserAccount trainer, Long enrollmentId, ProgressStatus status) {
         Enrollment e = find(trainer, enrollmentId);
-        e.setProgressStatus(lookups.get(LookupService.PROGRESS_STATUS, status.name()));
+        e.setProgressStatus(status);
         if (status == ProgressStatus.COMPLETED) {
             if (e.getCompletedAt() == null) {
                 e.setCompletedAt(Instant.now());
@@ -114,7 +111,7 @@ public class TrainerEnrollmentService {
     @Transactional
     public void unassign(UserAccount trainer, Long enrollmentId) {
         Enrollment e = find(trainer, enrollmentId);
-        if (!ProgressStatus.NOT_STARTED.name().equals(e.getProgressStatus().getCode())) {
+        if (e.getProgressStatus() != ProgressStatus.NOT_STARTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Only assignments that have not been started can be removed");
         }

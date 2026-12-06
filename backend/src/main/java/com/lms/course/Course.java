@@ -1,10 +1,20 @@
 package com.lms.course;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import com.lms.auth.UserAccount;
+import com.lms.enrollment.ProgressStatus;
 import com.lms.location.Location;
-import com.lms.lookup.Lookup;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -12,14 +22,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Getter
@@ -47,9 +52,9 @@ public class Course {
     @Column
     private String description;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "training_mode_id", nullable = false)
-    private Lookup trainingMode;
+   @Enumerated(EnumType.STRING)
+@Column(name = "training_mode", nullable = false, length = 20)
+private TrainingMode trainingMode;
 
     @Column(name = "start_date")
     private LocalDate startDate;
@@ -60,13 +65,13 @@ public class Course {
     @Column(name = "duration_hours", precision = 6, scale = 2)
     private BigDecimal durationHours;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "status_id", nullable = false)
-    private Lookup status;
+    @Enumerated(EnumType.STRING)
+@Column(name = "status", nullable = false, length = 20)
+private CourseStatus status;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "progress_status_id", nullable = false)
-    private Lookup progressStatus;
+@Enumerated(EnumType.STRING)
+@Column(name = "progress_status", nullable = false, length = 20)
+private ProgressStatus progressStatus;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

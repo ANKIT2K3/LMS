@@ -32,7 +32,7 @@ public record CourseResponse(
                 : new LocationInfo(c.getLocation().getId(), c.getLocation().getName(),
                         c.getLocation().getAddress(), c.getLocation().getCityName());
         return new CourseResponse(c.getId(), c.getTitle(), c.getDescription(),
-                c.getTrainingMode().getCode(), c.getStatus().getCode(), c.getProgressStatus().getCode(),
+                c.getTrainingMode().name(), c.getStatus().name(), c.getProgressStatus().name(),
                 new TrainerInfo(c.getTrainer().getId(), c.getTrainer().getFullName()),
                 location, c.getStartDate(), c.getEndDate(), c.getDurationHours(),
                 c.getCreatedAt(), c.getUpdatedAt());

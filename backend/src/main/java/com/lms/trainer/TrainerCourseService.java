@@ -1,5 +1,12 @@
 package com.lms.trainer;
 
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
 import com.lms.course.CourseContentRepository;
@@ -7,30 +14,23 @@ import com.lms.course.CourseRepository;
 import com.lms.course.CourseResponse;
 import com.lms.course.CourseStatus;
 import com.lms.course.TrainingMode;
+import com.lms.enrollment.ProgressStatus;
 import com.lms.location.LocationRepository;
-import com.lms.lookup.LookupService;
 import com.lms.session.TrainingSessionRepository;
-import java.util.List;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class TrainerCourseService {
     private final CourseRepository courses;
     private final CourseAccess access;
-    private final LookupService lookups;
     private final LocationRepository locations;
     private final CourseContentRepository contents;
     private final TrainingSessionRepository sessions;
 
-    public TrainerCourseService(CourseRepository courses, CourseAccess access, LookupService lookups,
+    public TrainerCourseService(CourseRepository courses, CourseAccess access,
                                 LocationRepository locations, CourseContentRepository contents,
                                 TrainingSessionRepository sessions) {
         this.courses = courses;
         this.access = access;
-        this.lookups = lookups;
         this.locations = locations;
         this.contents = contents;
         this.sessions = sessions;
@@ -42,8 +42,10 @@ public class TrainerCourseService {
         course.setTrainer(trainer);
         apply(course, request);
         CourseStatus status = request.status() == null ? CourseStatus.DRAFT : request.status();
-        course.setStatus(lookups.get(LookupService.COURSE_STATUS, status.name()));
-        course.setProgressStatus(lookups.get(LookupService.PROGRESS_STATUS, "NOT_STARTED"));
+        course.setStatus(status);
+        //course.setStatus(lookups.get(LookupService.COURSE_STATUS, status.name()));
+        //course.setProgressStatus(lookups.get(LookupService.PROGRESS_STATUS, "NOT_STARTED"));
+        course.setProgressStatus(ProgressStatus.NOT_STARTED);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
@@ -51,7 +53,7 @@ public class TrainerCourseService {
     public List<CourseResponse> list(UserAccount trainer, CourseStatus status) {
         List<Course> found = status == null
                 ? courses.findByTrainer_IdOrderByCreatedAtDescIdDesc(trainer.getId())
-                : courses.findByTrainer_IdAndStatus_CodeOrderByCreatedAtDescIdDesc(trainer.getId(), status.name());
+                : courses.findByTrainer_IdAndStatusOrderByCreatedAtDescIdDesc(trainer.getId(), status);
         return found.stream().map(CourseResponse::from).toList();
     }
 
@@ -63,7 +65,7 @@ public class TrainerCourseService {
     @Transactional
     public CourseResponse update(UserAccount trainer, Long courseId, CourseRequest request) {
         Course course = access.requireEditable(trainer, courseId);
-        boolean modeChanged = !request.trainingMode().name().equals(course.getTrainingMode().getCode());
+        boolean modeChanged = request.trainingMode() != course.getTrainingMode();
         if (modeChanged && (contents.countByCourse_Id(courseId) > 0 || sessions.countByCourse_Id(courseId) > 0)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Remove the course's recorded content and sessions before changing its training mode");
@@ -76,7 +78,7 @@ public class TrainerCourseService {
     @Transactional
     public CourseResponse changeStatus(UserAccount trainer, Long courseId, CourseStatus status) {
         Course course = access.requireOwned(trainer, courseId);
-        course.setStatus(lookups.get(LookupService.COURSE_STATUS, status.name()));
+        course.setStatus(status);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
@@ -98,7 +100,7 @@ public class TrainerCourseService {
         }
         course.setTitle(r.title().trim());
         course.setDescription(r.description() == null || r.description().isBlank() ? null : r.description().trim());
-        course.setTrainingMode(lookups.get(LookupService.TRAINING_MODE, r.trainingMode().name()));
+        course.setTrainingMode(r.trainingMode());
         course.setStartDate(r.startDate());
         course.setEndDate(r.endDate());
         course.setDurationHours(r.durationHours());
