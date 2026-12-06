@@ -6,9 +6,39 @@ import { Badge, ButtonLink, Card, CardBody, CardHeader, ProgressRing, TrendChart
 import { useAuth } from '@/features/auth/AuthContext'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/services/api'
-import './learner.css'
-//import './learner.css'
+
 import './dashboard.css'
+
+// ── API types ─────────────────────────────────────────────────────────
+
+interface ApiUpcomingSession {
+  sessionId: number
+  courseId: number
+  courseTitle: string
+  sessionTitle: string
+  venue: string | null
+  startAt: string
+  endAt: string
+  capacity: number
+}
+
+interface ApiDashboard {
+  totalRegisteredCourses: number
+  totalLearningHours: number
+  upcomingSessions: ApiUpcomingSession[]
+}
+
+interface ApiCourse {
+  id: number
+  title: string
+  startDate: string
+  endDate: string
+  durationHours: number
+  progressStatus: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
+  trainingMode: 'ONLINE' | 'OFFLINE'
+}
+
+// ── Static chart data (no API for this yet) ───────────────────────────
 
 const monthlyProgress = [
   { label: 'May', value: 22 },
@@ -21,83 +51,74 @@ const monthlyProgress = [
   { label: 'Dec', value: 88 },
 ]
 
-interface DashboardSession {
-  sessionId: number
-  sessionTitle: string
-  courseTitle: string
-  venue: string | null
-  startAt: string
-  endAt: string
-  capacity: number
+// ── Helpers ───────────────────────────────────────────────────────────
+
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 18) return 'Good afternoon'
+  return 'Good evening'
 }
 
-interface DashboardCourse {
-  courseId: number
-  title: string
-  description: string
-  trainingMode: string
-  startDate: string
-  endDate: string
-  durationHours: number
-  status: string
-  progressStatus: string
+function formatSessionDate(isoUtc: string): string {
+  const d = new Date(isoUtc)
+  if (Number.isNaN(d.getTime())) return '—'
+  const dateLabel = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' }).format(d)
+  const timeLabel = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(d)
+  return `${dateLabel} · ${timeLabel}`
 }
 
-interface DashboardData {
-  totalRegisteredCourses: number
-  totalLearningHours: number
-  upcomingSessions: DashboardSession[]
+function formatCourseDate(dateStr: string): string {
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return dateStr
+  return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 }
 
-interface EnrolledCourse {
-  enrollmentId: number
-  enrolledAt: string
-  courseId: number
-  title: string
-  description: string
-  trainingMode: string
-  startDate: string
-  endDate: string
-  durationHours: number
-  status: string
-  progressStatus: string
+/** Map progressStatus to a rough completion % for the progress bar */
+function progressPct(status: ApiCourse['progressStatus']): number {
+  if (status === 'COMPLETED') return 100
+  if (status === 'IN_PROGRESS') return 50
+  return 0
 }
 
-function fmtSessionDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-IN', {
-    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
-}
+// ── Main component ────────────────────────────────────────────────────
 
 export function LearnerDashboard() {
   const { user } = useAuth()
   const firstName = user?.name.trim().split(/\s+/)[0] || 'Learner'
 
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null)
-  const [enrolledCourses, setEnrolledCourses] = useState<EnrolledCourse[]>([])
+  const [dashboard, setDashboard] = useState<ApiDashboard | null>(null)
+  const [courses, setCourses] = useState<ApiCourse[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([
-      api.get<{ data: DashboardData }>('/learner/dashboard'),
-      api.get<{ data: EnrolledCourse[] }>('/learner/my-courses'),
+    const controller = new AbortController()
+    const { signal } = controller
+
+    Promise.allSettled([
+      api.get<{ message: string; data: ApiDashboard }>('/learner/dashboard', { signal }),
+      api.get<{ message: string; data: ApiCourse[] }>('/learner/my-courses', { signal }),
     ]).then(([dashRes, coursesRes]) => {
-      setDashboard(dashRes.data.data)
-      setEnrolledCourses(coursesRes.data.data)
-    }).catch(() => {})
+      if (dashRes.status === 'fulfilled') setDashboard(dashRes.value.data.data)
+      if (coursesRes.status === 'fulfilled') setCourses(coursesRes.value.data.data)
+      setLoading(false)
+    })
+
+    return () => controller.abort()
   }, [])
 
+  // Derive stats from API data
   const totalCourses = dashboard?.totalRegisteredCourses ?? 0
   const totalHours = dashboard?.totalLearningHours ?? 0
+  const completedCount = courses.filter(c => c.progressStatus === 'COMPLETED').length
+  const pendingCount = totalCourses - completedCount
+
   const upcomingSessions = dashboard?.upcomingSessions ?? []
   const nextSession = upcomingSessions[0] ?? null
 
-  const learningStats = [
-    { label: 'Registered courses', value: String(totalCourses), note: 'all time', icon: CheckCircle2 },
-    { label: 'Learning hours', value: String(totalHours), note: 'total enrolled', icon: Clock3 },
-  ]
-
   return (
     <div className="workspace-stack learner-dashboard">
+      {/* ── Header ── */}
       <header className="learner-dashboard__intro">
         <div className="workspace-intro">
           <h1>{getGreeting()}, {firstName}</h1>
@@ -106,109 +127,133 @@ export function LearnerDashboard() {
         <ButtonLink to="catalog" size="small"><Plus size={15} aria-hidden="true" />Browse catalog</ButtonLink>
       </header>
 
-      {/* Hero — next upcoming session */}
+      {/* ── Hero: next session ── */}
       <section className="workspace-highlight learner-dashboard__hero" aria-labelledby="next-session">
         <div className="learner-dashboard__hero-heading">
           <p className="workspace-highlight__label">Next Session</p>
         </div>
         <div className="learner-dashboard__hero-content">
-          <div className="learner-dashboard__hero-copy">
-            {nextSession ? (
-              <>
+          {loading ? (
+            <p style={{ color: 'var(--color-hero-text)', fontSize: 'var(--text-control)' }}>Loading…</p>
+          ) : nextSession ? (
+            <>
+              <div className="learner-dashboard__hero-copy">
                 <h2 id="next-session">{nextSession.sessionTitle}</h2>
                 <p>{nextSession.courseTitle}</p>
-              </>
-            ) : (
-              <h2 id="next-session">No upcoming sessions</h2>
-            )}
-          </div>
-          {nextSession && (
-            <div className="learner-dashboard__hero-session">
-              <span className="learner-dashboard__hero-icon" aria-hidden="true"><CalendarDays size={18} /></span>
-              <div className="learner-dashboard__hero-details">
-                <strong>{fmtSessionDate(nextSession.startAt)}</strong>
-                <span>{nextSession.venue ?? 'Online'} · {nextSession.venue ? 'In person' : 'Virtual'}</span>
               </div>
-            </div>
+              <div className="learner-dashboard__hero-session">
+                <span className="learner-dashboard__hero-icon" aria-hidden="true"><CalendarDays size={18} /></span>
+                <div className="learner-dashboard__hero-details">
+                  <strong>{formatSessionDate(nextSession.startAt)}</strong>
+                  <span>{nextSession.venue ?? 'Online'} · {nextSession.venue ? 'In person' : 'Virtual'}</span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p id="next-session" style={{ color: 'var(--color-hero-text)', fontSize: 'var(--text-control)' }}>
+              No upcoming sessions
+            </p>
           )}
         </div>
       </section>
 
-      {/* Stats */}
+      {/* ── Stats ── */}
       <section className="learner-dashboard__stats" aria-label="Learning summary">
-        {learningStats.map(({ label, value, note, icon: Icon }) => (
-          <Card className="learner-dashboard__stat" key={label}>
-            <CardBody>
-              <span className="learner-dashboard__stat-icon"><Icon size={17} aria-hidden="true" /></span>
-              <p>{label}</p>
-              <strong>{value}</strong>
-              <span className="learner-dashboard__stat-note">{note}</span>
-            </CardBody>
-          </Card>
-        ))}
+        <Card className="learner-dashboard__stat">
+          <CardBody>
+            <span className="learner-dashboard__stat-icon"><BookOpen size={17} aria-hidden="true" /></span>
+            <p>Enrolled courses</p>
+            <strong>{loading ? '—' : totalCourses}</strong>
+            <span className="learner-dashboard__stat-note">{loading ? '' : `${completedCount} completed`}</span>
+          </CardBody>
+        </Card>
+        <Card className="learner-dashboard__stat">
+          <CardBody>
+            <span className="learner-dashboard__stat-icon"><Clock3 size={17} aria-hidden="true" /></span>
+            <p>Learning hours</p>
+            <strong>{loading ? '—' : totalHours}</strong>
+            <span className="learner-dashboard__stat-note">total assigned</span>
+          </CardBody>
+        </Card>
       </section>
 
-      {/* Progress chart + completion ring */}
+      {/* ── Analytics ── */}
       <section className="learner-dashboard__grid" aria-label="Learning analytics">
         <Card>
           <CardHeader title="Your progress" action={<span className="learner-dashboard__muted">Last 8 months</span>} />
           <CardBody className="learner-dashboard__chart-body">
-            <TrendChart data={monthlyProgress} label="Learning progress over time" maxValue={100} />
+            <TrendChart data={monthlyProgress} label="Learning progress over last 8 months" maxValue={100} />
           </CardBody>
         </Card>
         <Card>
           <CardHeader title="Course completion" />
           <CardBody className="learner-dashboard__completion">
             <ProgressRing
-              value={enrolledCourses.filter(c => c.progressStatus === 'COMPLETED').length}
-              max={Math.max(totalCourses, 1)}
+              value={completedCount}
+              max={totalCourses || 1}
               label="Courses completed"
               size={112}
             />
             <div className="learner-dashboard__completion-stats">
-              <CourseCount icon={BookOpen}      label="Registered" value={`${totalCourses} courses`} />
-              <CourseCount icon={CheckCircle2}  label="Completed"  value={`${enrolledCourses.filter(c => c.progressStatus === 'COMPLETED').length} courses`} />
-              <CourseCount icon={Clock3}        label="In progress" value={`${enrolledCourses.filter(c => c.progressStatus === 'IN_PROGRESS').length} courses`} />
+              <CourseCount icon={BookOpen}      label="Assigned"  value={`${totalCourses} courses`} />
+              <CourseCount icon={CheckCircle2}  label="Completed" value={`${completedCount} courses`} />
+              <CourseCount icon={Clock3}        label="Pending"   value={`${pendingCount} courses`} />
             </div>
           </CardBody>
         </Card>
       </section>
 
-      {/* Assigned courses + Upcoming sessions */}
+      {/* ── Assigned courses + Upcoming sessions ── */}
       <section className="learner-dashboard__grid learner-dashboard__grid--lists" aria-label="Courses and sessions">
         <Card>
-          <CardHeader title="Registered courses" action={<ButtonLink to="my-learning" variant="ghost" size="small">My learning</ButtonLink>} />
-          <CardBody className="learner-dashboard__course-list learner-dashboard__scrollable">
-            {enrolledCourses.length === 0
-              ? <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--text-control)' }}>No courses enrolled yet.</p>
-              : enrolledCourses.map(course => (
-                <AssignedCourse
-                  key={course.courseId}
-                  name={course.title}
-                  due={`${course.startDate} → ${course.endDate}`}
-                  progressStatus={course.progressStatus}
-                  courseId={course.courseId}
-                />
-              ))
-            }
+          <CardHeader
+            title="Assigned courses"
+            action={<ButtonLink to="my-learning" variant="ghost" size="small">My learning</ButtonLink>}
+          />
+          <CardBody className="learner-dashboard__course-list">
+            <div className="learner-dashboard__scrollable">
+              {loading ? (
+                <p className="learner-dashboard__list-empty">Loading…</p>
+              ) : courses.length === 0 ? (
+                <p className="learner-dashboard__list-empty">No courses enrolled yet.</p>
+              ) : (
+                courses.map((course) => (
+                  <AssignedCourse
+                    key={course.id}
+                    name={course.title}
+                    due={`Ends ${formatCourseDate(course.endDate)}`}
+                    completion={progressPct(course.progressStatus)}
+                  />
+                ))
+              )}
+            </div>
           </CardBody>
         </Card>
+
         <Card>
           <CardHeader title="Upcoming sessions" />
-          <CardBody className="learner-dashboard__session-list learner-dashboard__scrollable">
-            {upcomingSessions.length === 0
-              ? <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--text-control)' }}>No upcoming sessions.</p>
-              : upcomingSessions.map(session => (
-                <UpcomingSession
-                  key={session.sessionId}
-                  name={session.sessionTitle}
-                  date={fmtSessionDate(session.startAt)}
-                  location={session.venue ?? 'Online'}
-                  format={session.venue ? 'In person' : 'Virtual'}
-                  icon={session.venue ? MapPin : Monitor}
-                />
-              ))
-            }
+          <CardBody className="learner-dashboard__session-list">
+            <div className="learner-dashboard__scrollable">
+              {loading ? (
+                <p className="learner-dashboard__list-empty">Loading…</p>
+              ) : upcomingSessions.length === 0 ? (
+                <p className="learner-dashboard__list-empty">No upcoming sessions.</p>
+              ) : (
+                upcomingSessions.map((session) => {
+                  const isVirtual = !session.venue
+                  return (
+                    <UpcomingSession
+                      key={session.sessionId}
+                      name={session.sessionTitle}
+                      date={formatSessionDate(session.startAt)}
+                      location={session.venue ?? 'Online'}
+                      format={isVirtual ? 'Virtual' : 'In person'}
+                      icon={isVirtual ? Monitor : MapPin}
+                    />
+                  )
+                })
+              )}
+            </div>
           </CardBody>
         </Card>
       </section>
@@ -216,12 +261,7 @@ export function LearnerDashboard() {
   )
 }
 
-function getGreeting() {
-  const hour = new Date().getHours()
-  if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
-  return 'Good evening'
-}
+// ── Sub-components ────────────────────────────────────────────────────
 
 function CourseCount({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
@@ -232,73 +272,56 @@ function CourseCount({ icon: Icon, label, value }: { icon: LucideIcon; label: st
   )
 }
 
-function AssignedCourse({ name, due, progressStatus, courseId }: {
-  name: string; due: string; progressStatus: string; courseId: number
-}) {
-  const navigate = useNavigate()
-  const pct = progressStatus === 'COMPLETED' ? 100 : progressStatus === 'IN_PROGRESS' ? 50 : 0
+function AssignedCourse({ name, due, completion }: { name: string; due: string; completion: number }) {
   return (
-    <article
-      className="learner-dashboard__course"
-      style={{ cursor: 'pointer' }}
-      onClick={() => navigate(`${paths.learner}/catalog/${courseId}`)}
-    >
+    <article className="learner-dashboard__course">
       <div className="learner-dashboard__course-info">
         <span className="learner-dashboard__course-icon"><BookOpen size={17} aria-hidden="true" /></span>
         <div><h3>{name}</h3><p>{due}</p></div>
-        <strong className="learner-dashboard__course-percent">{pct}%</strong>
+        <strong className="learner-dashboard__course-percent">{completion}%</strong>
       </div>
-      <progress className="ui-progress" value={pct} max={100} aria-label={`${name}: ${pct}% complete`} />
+      <progress className="ui-progress" value={completion} max={100} aria-label={`${name}: ${completion}% complete`} />
     </article>
   )
 }
 
-function UpcomingSession({ name, date, location, format, icon: Icon }: {
-  name: string; date: string; location: string; format: string; icon: LucideIcon
+function UpcomingSession({
+  name, date, location, format, icon: Icon,
+}: {
+  name: string
+  date: string
+  location: string
+  format: string
+  icon: LucideIcon
 }) {
   return (
     <article className="learner-dashboard__session">
       <span className="learner-dashboard__session-icon"><Icon size={17} aria-hidden="true" /></span>
       <div className="learner-dashboard__session-details">
         <h3>{name}</h3>
-        <p><CalendarDays size={13} aria-hidden="true" />{date}<span aria-hidden="true">·</span><span>{location}</span></p>
+        <p>
+          <CalendarDays size={13} aria-hidden="true" />
+          {date}
+          <span aria-hidden="true">·</span>
+          <span>{location}</span>
+        </p>
       </div>
       <Badge tone={format === 'Virtual' ? 'neutral' : 'success'}>{format}</Badge>
     </article>
   )
 }
 
-// function LearnerProgress() {
-//   return (
-//     <Card>
-//       <CardHeader title="Learning progress" action={<Badge>Sample data</Badge>} />
-//       <CardBody className="learner-progress">
-//         <div><strong>Java Basics</strong><span>2 of 5 lessons complete</span></div>
-//         <progress className="ui-progress" value={2} max={5} aria-label="Java Basics lessons complete" />
-//       </CardBody>
-//     </Card>
-//   )
-// }
+// ── LearnerCatalogPage (kept here, unrelated to dashboard data) ───────
 
 export function LearnerCatalogPage() {
   const navigate = useNavigate()
   return (
     <div className="workspace-stack">
       <header className="workspace-intro"><h1>Course catalog</h1><p>Browse courses and training sessions.</p></header>
-      <Card style={{ cursor: 'pointer' }} onClick={() => navigate(`${paths.learner}/catalog/1`)}>
+      <Card style={{ cursor: 'pointer' }} onClick={() => navigate(`${paths.learner}/catalog/java-basics`)}>
         <CardHeader title="Java Basics" action={<Badge>Sample course</Badge>} />
         <CardBody><p>Practice core Java concepts in an instructor-led course.</p></CardBody>
       </Card>
     </div>
   )
 }
-
-// export function LearnerLearningPage() {
-//   return (
-//     <div className="workspace-stack">
-//       <header className="workspace-intro"><h1>My learning</h1><p>See your courses and track lesson progress.</p></header>
-//       <LearnerProgress />
-//       <div><ButtonLink to={`${paths.learner}/catalog`} variant="ghost">Browse catalog</ButtonLink></div>
-//     </div>
-//   )
-// }

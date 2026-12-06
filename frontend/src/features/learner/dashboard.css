@@ -32,6 +32,13 @@
 .learner-dashboard__course-count p { color: var(--color-muted); font-size: var(--text-meta); }
 
 .learner-dashboard__course-list, .learner-dashboard__session-list { padding-top: var(--space-2); }
+.learner-dashboard__list-empty {
+  padding: var(--space-4) var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-meta);
+  text-align: center;
+  margin: 0;
+}
 .learner-dashboard__scrollable {
   max-height: 280px;
   overflow-y: auto;

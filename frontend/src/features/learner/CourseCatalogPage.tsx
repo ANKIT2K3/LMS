@@ -1,18 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { ChevronDown, MapPin, X } from "lucide-react";
 import { api } from "@/services/api";
-import { fetchCourses, type Course, type TrainingMode } from "@/services/courseService";
+import { fetchCourses, type Course } from "@/services/courseService";
 import { CourseCard, titleCase } from "./CourseCard";
 import "./catalog.css";
 
-type ModeFilter = "all" | TrainingMode;
 type EnrolledFilter = "all" | "enrolled" | "not-enrolled";
-
-const MODE_FILTERS: { value: ModeFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "ONLINE", label: "Online" },
-  { value: "OFFLINE", label: "Offline" },
-];
 
 const ENROLLED_FILTERS: { value: EnrolledFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -20,11 +14,171 @@ const ENROLLED_FILTERS: { value: EnrolledFilter; label: string }[] = [
   { value: "not-enrolled", label: "Not enrolled" },
 ];
 
+// ── Location combobox ────────────────────────────────────────────────
+interface LocationComboboxProps {
+  cities: string[];
+  value: string;        // "all" or a city string
+  onChange: (city: string) => void;
+}
+
+function LocationCombobox({ cities, value, onChange }: LocationComboboxProps) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [activeIdx, setActiveIdx] = useState(-1);
+
+  const options = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const all = [{ label: "All locations", value: "all" }, ...cities.map(c => ({ label: titleCase(c), value: c }))];
+    return q ? all.filter(o => o.label.toLowerCase().includes(q)) : all;
+  }, [cities, query]);
+
+  // Close on outside click
+  useEffect(() => {
+    function onPointerDown(e: PointerEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
+  // Focus input when opening
+  useEffect(() => {
+    if (open) {
+      setActiveIdx(-1);
+      setQuery("");
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [open]);
+
+  function select(val: string) {
+    onChange(val);
+    setOpen(false);
+    setQuery("");
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (!open) {
+      if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+    if (e.key === "Escape") { setOpen(false); setQuery(""); return; }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx(i => Math.min(i + 1, options.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx(i => Math.max(i - 1, 0));
+    } else if (e.key === "Enter" && activeIdx >= 0) {
+      e.preventDefault();
+      const selected = options[activeIdx];
+      if (selected) select(selected.value);
+    }
+  }
+
+  // Scroll active item into view
+  useEffect(() => {
+    if (activeIdx >= 0 && listRef.current) {
+      const item = listRef.current.children[activeIdx] as HTMLElement | undefined;
+      item?.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeIdx]);
+
+  const displayLabel = value === "all" ? "All locations" : titleCase(value);
+
+  return (
+    <div
+      className="loc-combobox"
+      ref={containerRef}
+      onKeyDown={handleKeyDown}
+    >
+      {/* Trigger */}
+      <button
+        type="button"
+        className={`loc-combobox__trigger ${value !== "all" ? "loc-combobox__trigger--active" : ""}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(o => !o)}
+      >
+        <MapPin size={14} aria-hidden="true" />
+        <span>{displayLabel}</span>
+        {value !== "all" ? (
+          <span
+            className="loc-combobox__clear"
+            role="button"
+            aria-label="Clear location filter"
+            onClick={(e) => { e.stopPropagation(); onChange("all"); setOpen(false); }}
+          >
+            <X size={12} />
+          </span>
+        ) : (
+          <ChevronDown size={14} className={`loc-combobox__chevron ${open ? "loc-combobox__chevron--open" : ""}`} aria-hidden="true" />
+        )}
+      </button>
+
+      {/* Dropdown */}
+      {open && (
+        <div className="loc-combobox__dropdown" role="dialog" aria-label="Select location">
+          <div className="loc-combobox__search-wrap">
+            <input
+              ref={inputRef}
+              className="loc-combobox__search"
+              type="text"
+              placeholder="Search locations…"
+              value={query}
+              onChange={e => { setQuery(e.target.value); setActiveIdx(-1); }}
+              aria-autocomplete="list"
+              aria-controls="loc-listbox"
+            />
+          </div>
+
+          {options.length === 0 ? (
+            <p className="loc-combobox__empty">No locations found</p>
+          ) : (
+            <ul
+              id="loc-listbox"
+              ref={listRef}
+              className="loc-combobox__list"
+              role="listbox"
+              aria-label="Locations"
+            >
+              {options.map((opt, i) => (
+                <li
+                  key={opt.value}
+                  role="option"
+                  aria-selected={opt.value === value}
+                  className={[
+                    "loc-combobox__option",
+                    opt.value === value ? "loc-combobox__option--selected" : "",
+                    i === activeIdx ? "loc-combobox__option--active" : "",
+                  ].join(" ")}
+                  onClick={() => select(opt.value)}
+                  onMouseEnter={() => setActiveIdx(i)}
+                >
+                  {opt.label}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Page ─────────────────────────────────────────────────────────────
 export function CourseCatalogPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<ModeFilter>("all");
   const [city, setCity] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [enrolled, setEnrolled] = useState<EnrolledFilter>("all");
@@ -34,15 +188,16 @@ export function CourseCatalogPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+
     fetchCourses(controller.signal)
       .then(setCourses)
       .catch((e: unknown) => {
         if (axios.isCancel(e)) return;
-        if (axios.isAxiosError(e)) {
-          setError(`Failed to load courses (${e.response?.status ?? "network error"})`);
-        } else {
-          setError("Failed to load courses");
-        }
+        setError(
+          axios.isAxiosError(e)
+            ? `Failed to load courses (${e.response?.status ?? "network error"})`
+            : "Failed to load courses"
+        );
       })
       .finally(() => setLoading(false));
 
@@ -50,16 +205,16 @@ export function CourseCatalogPage() {
       .get<{ message: string; data: { courseId: number }[] }>("/learner/my-courses", {
         signal: controller.signal,
       })
-      .then((response) => {
-        setEnrolledCourseIds(new Set(response.data.data.map((course) => course.courseId)));
+      .then((res) => {
+        setEnrolledCourseIds(new Set(res.data.data.map((c) => c.courseId)));
       })
       .catch((e: unknown) => {
         if (axios.isCancel(e)) return;
-        if (axios.isAxiosError(e)) {
-          setEnrollmentError(`Failed to load enrollment status (${e.response?.status ?? "network error"})`);
-        } else {
-          setEnrollmentError("Failed to load enrollment status");
-        }
+        setEnrollmentError(
+          axios.isAxiosError(e)
+            ? `Failed to load enrollment status (${e.response?.status ?? "network error"})`
+            : "Failed to load enrollment status"
+        );
       })
       .finally(() => {
         if (!controller.signal.aborted) setEnrollmentLoading(false);
@@ -68,28 +223,25 @@ export function CourseCatalogPage() {
     return () => controller.abort();
   }, []);
 
-  const cities = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          courses
-            .filter((c) => c.trainingMode === "OFFLINE" && c.location)
-            .map((c) => c.location!.city)
-        )
-      ).sort(),
+  // Only offline courses are shown
+  const offlineCourses = useMemo(
+    () => courses.filter((c) => c.trainingMode === "OFFLINE"),
     [courses]
   );
 
-  const handleModeChange = (value: ModeFilter) => {
-    setMode(value);
-    setCity("all");
-  };
+  // Unique sorted cities
+  const cities = useMemo(
+    () =>
+      Array.from(
+        new Set(offlineCourses.filter((c) => c.location).map((c) => c.location!.city))
+      ).sort(),
+    [offlineCourses]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return courses.filter((c) => {
-      if (mode !== "all" && c.trainingMode !== mode) return false;
-      if (mode === "OFFLINE" && city !== "all" && c.location?.city !== city) return false;
+    return offlineCourses.filter((c) => {
+      if (city !== "all" && c.location?.city !== city) return false;
       if (q && !`${c.title} ${c.description}`.toLowerCase().includes(q)) return false;
       const isEnrolled = enrolledCourseIds?.has(c.id) ?? false;
       if (enrolled !== "all" && enrolledCourseIds === null) return false;
@@ -97,11 +249,10 @@ export function CourseCatalogPage() {
       if (enrolled === "not-enrolled" && isEnrolled) return false;
       return true;
     });
-  }, [courses, mode, city, search, enrolled, enrolledCourseIds]);
+  }, [offlineCourses, city, search, enrolled, enrolledCourseIds]);
 
   return (
     <div className="workspace-stack">
-      {/* Page intro — same pattern as detail page */}
       <header className="workspace-intro">
         <div className="catalog__topbar">
           <div>
@@ -118,21 +269,9 @@ export function CourseCatalogPage() {
         </div>
       </header>
 
-      {/* Filters */}
+      {/* Filter row: location combobox left, enrollment chips right */}
       <div className="catalog__filters">
-        <div className="chips" role="tablist" aria-label="Filter by mode">
-          {MODE_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              role="tab"
-              aria-selected={mode === f.value}
-              className={`chip ${mode === f.value ? "chip--active" : ""}`}
-              onClick={() => handleModeChange(f.value)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <LocationCombobox cities={cities} value={city} onChange={setCity} />
 
         <div className="chips" role="tablist" aria-label="Filter by enrollment">
           {ENROLLED_FILTERS.map((f) => (
@@ -149,37 +288,20 @@ export function CourseCatalogPage() {
         </div>
       </div>
 
-      {mode === "OFFLINE" && (
-        <div className="chips chips--secondary" aria-label="Filter by location">
-          <span className="chips__label">Location:</span>
-          {["all", ...cities].map((c) => (
-            <button
-              key={c}
-              className={`chip chip--small ${city === c ? "chip--active" : ""}`}
-              onClick={() => setCity(c)}
-            >
-              {c === "all" ? "All locations" : titleCase(c)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* States */}
       {loading && <p className="catalog__empty">Loading courses…</p>}
       {error && <p className="catalog__empty catalog__empty--error">{error}</p>}
       {enrollmentError && (
         <p className="catalog__empty catalog__empty--error">
-          {enrollmentError}. Enrolled and Not enrolled filters are unavailable.
+          {enrollmentError}. Enrolled filter is unavailable.
         </p>
       )}
       {enrolled !== "all" && enrollmentLoading && (
         <p className="catalog__empty">Loading enrollment status…</p>
       )}
-      {!loading && !error && !enrollmentLoading && !enrollmentError && filtered.length === 0 && (
+      {!loading && !error && filtered.length === 0 && (
         <p className="catalog__empty">No courses match your filters.</p>
       )}
 
-      {/* Grid */}
       <div className="catalog__grid">
         {filtered.map((course) => (
           <CourseCard key={course.id} course={course} />

@@ -28,7 +28,7 @@ export const learnerRoutes: WorkspaceRoute[] = [
     path: 'my-learning',
     Component: MyLearningPage,
     handle: {
-      label: 'My learning',
+      label: 'My sessions',
       icon: BookOpen,
     },
   },
