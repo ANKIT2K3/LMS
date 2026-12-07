@@ -25,6 +25,12 @@ public class LearnerSessionService {
     }
 
     @Transactional(readOnly = true)
+    public List<SessionDetail> getCompletedSessions(Long learnerId) {
+        return sessions.findCompletedSessionsForLearner(learnerId)
+                .stream().map(LearnerSessionService::toDetail).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<SessionDetail> getSessionsByCourse(Long courseId) {
         return sessions.findSessionsByCourseId(courseId)
                 .stream().map(LearnerSessionService::toDetail).toList();

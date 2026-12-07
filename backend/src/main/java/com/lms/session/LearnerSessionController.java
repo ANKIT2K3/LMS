@@ -36,6 +36,20 @@ public class LearnerSessionController {
         return ApiResponse.of(message, data);
     }
 
+    @GetMapping("/completed")
+    public ApiResponse<List<SessionDetail>> completedSessions(
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        if (!"LEARNER".equals(principal.getAccount().getRole().getCode()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view sessions");
+
+        List<SessionDetail> data = service.getCompletedSessions(principal.getAccount().getId());
+        String message = data.isEmpty()
+                ? "No completed sessions"
+                : "You have " + data.size() + " completed session" + (data.size() == 1 ? "" : "s");
+        return ApiResponse.of(message, data);
+    }
+
     @GetMapping("/{sessionId}")
     public ApiResponse<SessionDetail> sessionById(@PathVariable Long sessionId) {
         return ApiResponse.of("Session fetched successfully", service.getSessionById(sessionId));

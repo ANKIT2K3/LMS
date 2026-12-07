@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
-import axios from 'axios'
 
 import { paths } from '@/app/paths'
 import { api } from '@/services/api'
@@ -41,14 +40,6 @@ interface ApiSession {
     trainingMode: TrainingMode
     location: { id: number; name: string; city: string } | null
   }
-}
-
-interface EnrolledCourse {
-  id: number          // course id (note: not courseId — API returns `id`)
-  courseId?: number   // older shape fallback
-  title: string
-  trainingMode: TrainingMode
-  location: { id: number; name: string; city: string } | null
 }
 
 type PageState = 'loading' | 'error' | 'ok'
@@ -136,52 +127,20 @@ export function MyLearningPage() {
 
     async function load() {
       try {
-        // 1. Fetch upcoming sessions and enrolled courses in parallel
-        const [upcomingRes, enrolledRes] = await Promise.all([
+        // Fetch upcoming and completed sessions in parallel from dedicated endpoints
+        const [upcomingRes, completedRes] = await Promise.all([
           api.get<{ message: string; data: ApiSession[] }>(
             '/learner/sessions/upcoming',
             { signal },
           ),
-          api.get<{ message: string; data: EnrolledCourse[] }>(
-            '/learner/my-courses',
+          api.get<{ message: string; data: ApiSession[] }>(
+            '/learner/sessions/completed',
             { signal },
           ),
         ])
 
-        const upcomingSessions = upcomingRes.data.data.map(mapApiSession)
-
-        // 2. Fetch all sessions for every enrolled course in parallel
-        const enrolledCourses = enrolledRes.data.data
-        const courseSessionsResults = await Promise.allSettled(
-          enrolledCourses.map((course) =>
-            api.get<{ message: string; data: ApiSession[] }>(
-              `/courses/${course.id ?? course.courseId}/sessions`,
-              { signal },
-            ),
-          ),
-        )
-
-        // 3. Collect COMPLETED sessions, deduplicated by sessionId
-        const seen = new Set<number>()
-        const completedSessions: LearningSession[] = []
-
-        for (const result of courseSessionsResults) {
-          if (result.status === 'rejected') continue
-          for (const s of result.value.data.data) {
-            if (s.status === 'COMPLETED' && !seen.has(s.sessionId)) {
-              seen.add(s.sessionId)
-              completedSessions.push(mapApiSession(s))
-            }
-          }
-        }
-
-        // Sort completed descending (most recent first)
-        completedSessions.sort(
-          (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
-        )
-
-        setUpcoming(upcomingSessions)
-        setCompleted(completedSessions)
+        setUpcoming(upcomingRes.data.data.map(mapApiSession))
+        setCompleted(completedRes.data.data.map(mapApiSession))
         setPageState('ok')
       } catch (err: unknown) {
         if (axios.isCancel(err)) return
