@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 
 import { paths } from '@/app/paths'
 import { api } from '@/services/api'
-import type { TrainingMode } from '@/services/courseService'
+import type { TrainingMode } from '@/services/eventService'
 import { Badge, ButtonLink, Card, CardBody, CardHeader } from '@/components/ui'
 
 import './my-learning.css'

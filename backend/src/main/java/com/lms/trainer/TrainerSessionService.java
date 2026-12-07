@@ -1,6 +1,7 @@
 package com.lms.trainer;
 
 import com.lms.session.TrainingSessionRepository;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -8,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TrainerSessionService {
+
     private final TrainingSessionRepository sessions;
 
     public TrainerSessionService(TrainingSessionRepository sessions) {
@@ -17,13 +19,33 @@ public class TrainerSessionService {
     @Transactional(readOnly = true)
     public List<SessionSummary> listAssignedSessions(long trainerId) {
         return sessions.findByTrainerIdOrderByStartAtAscIdAsc(trainerId).stream()
-                .map(session -> new SessionSummary(session.getId(), session.getCourseId(),
-                        session.getTitle(), session.getVenue(), session.getStartAt(),
-                        session.getEndAt(), session.getCapacity()))
+                .map(s -> new SessionSummary(
+                        s.getId(),
+                        s.getCourseId(),       // nullable — null for standalone sessions
+                        s.getTitle(),
+                        s.getDescription(),
+                        s.getTrainingMode(),
+                        s.getVenue(),
+                        s.getStartAt(),
+                        s.getEndAt(),
+                        s.getCapacity(),
+                        s.getDurationHours(),
+                        s.getProgressStatus(),
+                        s.getStatus()))
                 .toList();
     }
 
-    public record SessionSummary(Long id, Long courseId, String title, String venue,
-                                 Instant startAt, Instant endAt, Integer capacity) {
-    }
+    public record SessionSummary(
+            Long       id,
+            Long       courseId,       // null = standalone session
+            String     title,
+            String     description,
+            String     trainingMode,
+            String     venue,
+            Instant    startAt,
+            Instant    endAt,
+            Integer    capacity,
+            BigDecimal durationHours,
+            String     progressStatus,
+            String     status) {}
 }

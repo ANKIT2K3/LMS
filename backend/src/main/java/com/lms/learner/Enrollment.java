@@ -22,18 +22,34 @@ public class Enrollment {
     @Column(name = "learner_id", nullable = false)
     private Long learnerId;
 
-    @Column(name = "course_id", nullable = false)
+    /** Set for cohort enrollment; null for direct session enrollment. */
+    @Column(name = "course_id")
     private Long courseId;
+
+    /** Set for direct session enrollment; null for cohort enrollment. */
+    @Column(name = "session_id")
+    private Long sessionId;
 
     @Column(name = "enrolled_at", nullable = false, updatable = false)
     private Instant enrolledAt;
 
-    protected Enrollment() {
+    protected Enrollment() {}
+
+    /** Cohort enrollment. */
+    public static Enrollment forCohort(Long learnerId, Long courseId) {
+        Enrollment e = new Enrollment();
+        e.learnerId  = learnerId;
+        e.courseId   = courseId;
+        e.enrolledAt = Instant.now();
+        return e;
     }
 
-    public Enrollment(Long learnerId, Long courseId) {
-        this.learnerId = learnerId;
-        this.courseId = courseId;
-        this.enrolledAt = Instant.now();
+    /** Direct single-session enrollment. */
+    public static Enrollment forSession(Long learnerId, Long sessionId) {
+        Enrollment e = new Enrollment();
+        e.learnerId  = learnerId;
+        e.sessionId  = sessionId;
+        e.enrolledAt = Instant.now();
+        return e;
     }
 }

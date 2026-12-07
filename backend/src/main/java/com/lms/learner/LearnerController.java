@@ -21,53 +21,59 @@ import org.springframework.web.server.ResponseStatusException;
 public class LearnerController {
 
     private final LearnerEnrollmentService enrollment;
-    private final LearnerDashboardService dashboard;
+    private final LearnerDashboardService  dashboard;
 
     public LearnerController(LearnerEnrollmentService enrollment,
                              LearnerDashboardService dashboard) {
         this.enrollment = enrollment;
-        this.dashboard = dashboard;
+        this.dashboard  = dashboard;
     }
 
-    @PostMapping("/courses/{courseId}/enroll")
+    /** POST /api/learner/cohorts/{cohortId}/enroll — enroll in a cohort */
+    @PostMapping("/cohorts/{cohortId}/enroll")
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<EnrollmentResult> enroll(@PathVariable Long courseId,
-                                                @AuthenticationPrincipal LmsUserDetails principal) {
-        if (principal == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-        if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can enroll");
-        }
-        EnrollmentResult result = enrollment.enroll(principal.getAccount().getId(), courseId);
-        return ApiResponse.of("You have successfully enrolled in the course", result);
+    public ApiResponse<EnrollmentResult> enrollInCohort(
+            @PathVariable Long cohortId,
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        requireAuth(principal);
+        EnrollmentResult result = enrollment.enrollInCohort(principal.getAccount().getId(), cohortId);
+        return ApiResponse.of("You have successfully enrolled in the cohort", result);
     }
 
-    @GetMapping("/my-courses")
-    public ApiResponse<List<EnrolledCourseDetail>> myEnrolledCourses(
+    /** POST /api/learner/events/{eventId}/enroll — enroll in a standalone event */
+    @PostMapping("/events/{eventId}/enroll")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<EnrollmentResult> enrollInEvent(
+            @PathVariable Long eventId,
             @AuthenticationPrincipal LmsUserDetails principal) {
-        if (principal == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-        if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view enrolled courses");
-        }
+        requireAuth(principal);
+        EnrollmentResult result = enrollment.enrollInEvent(principal.getAccount().getId(), eventId);
+        return ApiResponse.of("You have successfully enrolled in the event", result);
+    }
+
+    /** GET /api/learner/my-cohorts — enrolled cohorts */
+    @GetMapping("/my-cohorts")
+    public ApiResponse<List<EnrolledCourseDetail>> myEnrolledCohorts(
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        requireAuth(principal);
         List<EnrolledCourseDetail> data = enrollment.listEnrolledCourses(principal.getAccount().getId());
         String message = data.isEmpty()
-                ? "You have not enrolled in any courses yet"
-                : "You are enrolled in " + data.size() + " course" + (data.size() == 1 ? "" : "s");
+                ? "You have not enrolled in any cohorts yet"
+                : "You are enrolled in " + data.size() + " cohort" + (data.size() == 1 ? "" : "s");
         return ApiResponse.of(message, data);
     }
 
+    /** GET /api/learner/dashboard */
     @GetMapping("/dashboard")
-    public ApiResponse<DashboardSummary> getDashboard(@AuthenticationPrincipal LmsUserDetails principal) {
-        if (principal == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-        if (!"LEARNER".equals(principal.getAccount().getRole().getCode())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only learners can view their dashboard");
-        }
+    public ApiResponse<DashboardSummary> getDashboard(
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        requireAuth(principal);
         DashboardSummary data = dashboard.getDashboard(principal.getAccount().getId());
         return ApiResponse.of("Dashboard loaded successfully", data);
+    }
+
+    private void requireAuth(LmsUserDetails principal) {
+        if (principal == null)
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
     }
 }

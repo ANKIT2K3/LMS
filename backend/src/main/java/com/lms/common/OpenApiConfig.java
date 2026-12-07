@@ -11,9 +11,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfig {
 
-    private static final String BASIC_AUTH = "basicAuth";
-
-    private static final String DEV_USER = "rahul@example.com";
+    private static final String BEARER_AUTH = "bearerAuth";
 
     @Bean
     OpenAPI lmsOpenAPI() {
@@ -23,17 +21,17 @@ public class OpenApiConfig {
                         .description("""
                                 Learning Management System — REST API
 
-                                **Dev credentials:** use any email from the test users list as both username and password (e.g. `%s` / `%s`).
+                                **Login first:** `POST /api/auth/login` with `{"email":"rahul@example.com","password":"rahul@example.com"}`
 
-                                Click **Authorize**, enter the credentials, and all endpoints will be pre-authenticated.
-                                """.formatted(DEV_USER, DEV_USER))
+                                Copy the `token` from the response, click **Authorize** above, and paste it.
+                                """)
                         .version("1.0.0"))
-                .addSecurityItem(new SecurityRequirement().addList(BASIC_AUTH))
+                .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH))
                 .components(new Components()
-                        .addSecuritySchemes(BASIC_AUTH, new SecurityScheme()
-                                .name(BASIC_AUTH)
+                        .addSecuritySchemes(BEARER_AUTH, new SecurityScheme()
+                                .name(BEARER_AUTH)
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")
-                                .description("Enter `%s` as both username and password".formatted(DEV_USER))));
+                                .scheme("bearer")
+                                .bearerFormat("JWT")));
     }
 }

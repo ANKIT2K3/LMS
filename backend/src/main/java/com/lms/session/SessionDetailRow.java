@@ -5,36 +5,44 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Native query projection — full session + full course + trainer + location.
+ * Native query projection — full session details.
+ *
+ * Sessions are now first-class entities and carry their own trainer, location,
+ * training_mode and duration. The cohort (course) fields are nullable because
+ * a session may exist independently without belonging to a cohort.
  */
 public interface SessionDetailRow {
-    // Session fields
-    Long getSession_id();
-    String getSession_title();
-    String getVenue();
+
+    // ── Core session fields ───────────────────────────────────────────────────
+    Long    getSession_id();
+    String  getSession_title();
+    String  getSession_description();
+    String  getVenue();
     Instant getStart_at();
     Instant getEnd_at();
     Integer getCapacity();
-    String getSession_status();
+    String  getSession_status();
+    String  getSession_training_mode();
+    String  getSession_progress_status();
+    BigDecimal getSession_duration_hours();
 
-    // Course fields (same as CourseDetailRow)
-    Long getCourse_id();
-    String getCourse_title();
-    String getCourse_description();
-    String getTraining_mode();
-    LocalDate getCourse_start_date();
-    LocalDate getCourse_end_date();
-    BigDecimal getDuration_hours();
-    String getCourse_status();
-    String getProgress_status();
-
-    // Trainer
-    Long getTrainer_id();
+    // ── Session-level trainer ─────────────────────────────────────────────────
+    Long   getTrainer_id();
     String getTrainer_name();
     String getTrainer_email();
 
-    // Location (nullable for ONLINE)
-    Long getLocation_id();
+    // ── Session-level location (nullable for future online sessions) ──────────
+    Long   getLocation_id();
     String getLocation_name();
     String getCity_name();
+
+    // ── Cohort (course) — nullable: null when session is standalone ───────────
+    Long       getCohort_id();
+    String     getCohort_title();
+    String     getCohort_description();
+    LocalDate  getCohort_start_date();
+    LocalDate  getCohort_end_date();
+    BigDecimal getCohort_duration_hours();
+    String     getCohort_status();
+    String     getCohort_progress_status();
 }

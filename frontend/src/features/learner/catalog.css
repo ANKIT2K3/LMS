@@ -264,13 +264,31 @@
   align-items: center;
   justify-content: center;
   flex: none;
+  align-self: center;
   width: 16px;
+  min-width: 16px;
+  max-width: 16px;
   height: 16px;
+  min-height: 16px;
+  max-height: 16px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
   background: var(--color-muted);
   color: var(--color-surface);
   cursor: pointer;
   transition: background 0.15s;
+  line-height: 1;
+  font-size: 0;
+  overflow: hidden;
+}
+
+.loc-combobox__clear svg {
+  width: 10px;
+  height: 10px;
+  min-width: 10px;
+  min-height: 10px;
+  flex: none;
 }
 
 .loc-combobox__clear:hover {

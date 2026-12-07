@@ -1,8 +1,6 @@
 import axios from 'axios'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL?.trim() || '/api'
-const apiBase = new URL(baseURL, window.location.origin)
-const apiPath = apiBase.pathname.replace(/\/+$/, '')
 const injectedTokens = new WeakMap<object, string>()
 let accessToken: string | null = null
 let onUnauthorized: (() => void) | undefined
@@ -24,18 +22,15 @@ export function onApiUnauthorized(callback: () => void) {
   }
 }
 
+// Attach Bearer token to every request made via the `api` instance
 api.interceptors.request.use((config) => {
-  const target = new URL(api.getUri(config), window.location.origin)
-  const isApiRequest = target.origin === apiBase.origin
-    && (target.pathname === apiPath || target.pathname.startsWith(`${apiPath}/`))
-  if (isApiRequest && !config.headers.has('Authorization')) {
-    if (accessToken) {
-      config.headers.set('Authorization', `Bearer ${accessToken}`)
-      injectedTokens.set(config, accessToken)
-    } else {
-      // TODO: remove once real auth is wired up
-      config.headers.set('Authorization', `Basic ${btoa('rahul@example.com:rahul@example.com')}`)
-    }
+  console.log('[api] interceptor fired', config.url, '| accessToken:', accessToken ? `${accessToken.slice(0, 20)}…` : 'NULL')
+  if (accessToken && !config.headers.has('Authorization')) {
+    config.headers.set('Authorization', `Bearer ${accessToken}`)
+    injectedTokens.set(config, accessToken)
+    console.log('[api] Bearer injected for', config.url)
+  } else if (!accessToken) {
+    console.warn('[api] NO TOKEN — skipping Authorization header for', config.url)
   }
   return config
 })

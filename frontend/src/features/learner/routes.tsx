@@ -4,24 +4,24 @@ import type { WorkspaceRoute } from '@/app/workspace-routes'
 
 import { LearnerDashboard } from './LearnerDashboard'
 import { MyLearningPage } from './MyLearningPage'
-import { CourseCatalogPage } from './CourseCatalogPage'
-import { CourseDetailPage } from './CourseDetailPage'
+import { EventCatalogPage } from './EventCatalogPage'
+import { EventDetailPage } from './EventDetailPage'
 
 export const learnerRoutes: WorkspaceRoute[] = [
   {
     index: true,
-    Component: LearnerDashboard,
+    Component: EventCatalogPage,
     handle: {
-      label: 'Dashboard',
-      icon: LayoutDashboard,
+      label: 'Event catalog',
+      icon: Layers,
     },
   },
   {
-    path: 'catalog',
-    Component: CourseCatalogPage,
+    path: 'my-trainings',
+    Component: LearnerDashboard,
     handle: {
-      label: 'Course catalog',
-      icon: Layers,
+      label: 'My Trainings',
+      icon: LayoutDashboard,
     },
   },
   {
@@ -33,7 +33,7 @@ export const learnerRoutes: WorkspaceRoute[] = [
     },
   },
   {
-    path: 'catalog/:courseId',
-    Component: CourseDetailPage,
+    path: 'catalog/:eventId',
+    Component: EventDetailPage,
   },
 ]

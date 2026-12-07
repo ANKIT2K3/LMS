@@ -7,25 +7,38 @@ Authentication: **HTTP Basic Auth** (username = email, password = email for dev/
 
 ## Response Envelope
 
-Every API response is wrapped in a standard envelope:
-
 ```json
 {
-  "message": "Human-readable message shown as a toast",
+  "message": "Human-readable status message",
   "data": {}
 }
 ```
 
-| Field | Description |
-|-------|-------------|
-| `message` | Always present. Show this directly as a toast notification on the frontend. |
-| `data` | The actual payload — object, array, or string depending on the endpoint. |
+---
+
+## Data Model
+
+```
+Cohort (courses)              Session (sessions)
+─────────────────             ───────────────────────────────────────
+Grouped training program      First-class entity with its own details
+title, description            title, description, trainingMode
+trainer, location             trainer, location, venue
+startDate, endDate            startAt, endAt, durationHours
+durationHours, status         status, progressStatus
+                              course_id → nullable (null = standalone)
+
+Enrollment
+──────────────────────────────────────────────────────────────
+Cohort enrollment  → course_id SET,  session_id NULL
+                    auto-enrolls learner in ALL cohort sessions
+Session enrollment → course_id NULL, session_id SET
+                    enroll in a single session directly
+```
 
 ---
 
-## Course Object
-
-All course-related endpoints return this structure:
+## Cohort Object
 
 ```json
 {
@@ -33,185 +46,183 @@ All course-related endpoints return this structure:
   "title": "Java Basics",
   "description": "Core Java for beginners",
   "trainingMode": "OFFLINE",
-  "startDate": "2026-12-07",
+  "startDate": "2026-12-05",
   "endDate": "2026-12-11",
   "durationHours": 15.00,
   "status": "PUBLISHED",
   "progressStatus": "IN_PROGRESS",
-  "trainer": {
-    "id": 1,
-    "name": "Ananya Sen",
-    "email": "ananya@example.com"
-  },
-  "location": {
-    "id": 1,
-    "name": "Kolkata Training Centre",
-    "city": "KOLKATA"
-  }
+  "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+  "location": { "id": 1, "name": "Deloitte Kolkata", "city": "KOLKATA" }
 }
 ```
-
-> `location` is `null` for `ONLINE` courses.
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | number | Course ID |
-| `title` | string | Course title |
-| `description` | string | Course description |
-| `trainingMode` | `ONLINE` \| `OFFLINE` | Delivery mode |
-| `startDate` | date | Course start date |
-| `endDate` | date | Course end date |
-| `durationHours` | decimal | Total hours |
-| `status` | `DRAFT` \| `PUBLISHED` \| `ARCHIVED` | Course status |
-| `progressStatus` | `NOT_STARTED` \| `IN_PROGRESS` \| `COMPLETED` | Progress |
-| `trainer.id` | number | Trainer user ID |
-| `trainer.name` | string | Trainer full name |
-| `trainer.email` | string | Trainer email |
-| `location.id` | number \| null | Location ID |
-| `location.name` | string \| null | Location name |
-| `location.city` | string \| null | City |
 
 ---
 
 ## Session Object
 
-Both session endpoints return this structure:
+Sessions are self-contained. `cohort` is null for standalone sessions.
 
 ```json
 {
   "sessionId": 4,
   "title": "Java Basics - Exception Handling",
+  "description": "Checked vs unchecked exceptions, try-catch-finally",
   "venue": "Room 101",
   "startAt": "2026-12-10T04:30:00Z",
   "endAt": "2026-12-10T07:30:00Z",
   "capacity": 30,
   "status": "SCHEDULED",
-  "course": {
+  "trainingMode": "OFFLINE",
+  "progressStatus": "NOT_STARTED",
+  "durationHours": 3.00,
+  "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
+  "location": { "id": 1, "name": "Deloitte Kolkata", "city": "KOLKATA" },
+  "cohort": {
     "id": 1,
     "title": "Java Basics",
     "description": "Core Java for beginners",
-    "trainingMode": "OFFLINE",
-    "startDate": "2026-12-07",
+    "startDate": "2026-12-05",
     "endDate": "2026-12-11",
     "durationHours": 15.00,
     "status": "PUBLISHED",
-    "progressStatus": "IN_PROGRESS",
-    "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
-    "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
+    "progressStatus": "IN_PROGRESS"
   }
 }
 ```
 
-> `venue` is `null` for online sessions. `course.location` is `null` for online courses.
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `sessionId` | number | Session ID |
-| `title` | string | Session title |
-| `venue` | string \| null | Room/venue — `null` for online |
-| `startAt` | ISO 8601 timestamp | Session start (UTC) |
-| `endAt` | ISO 8601 timestamp | Session end (UTC) |
-| `capacity` | number | Max participants |
-| `status` | `SCHEDULED` \| `ONGOING` \| `COMPLETED` \| `CANCELLED` | Session status |
-| `course` | object | Full course details (see Course Object) |
+| Field | Type | Notes |
+|-------|------|-------|
+| `sessionId` | number | |
+| `title` | string | |
+| `description` | string \| null | |
+| `venue` | string \| null | null for online |
+| `startAt` / `endAt` | ISO 8601 UTC | |
+| `capacity` | number \| null | |
+| `status` | enum | `SCHEDULED` `ONGOING` `COMPLETED` `CANCELLED` |
+| `trainingMode` | enum | `ONLINE` `OFFLINE` |
+| `progressStatus` | enum | `NOT_STARTED` `IN_PROGRESS` `COMPLETED` |
+| `durationHours` | decimal \| null | |
+| `trainer` | object | |
+| `location` | object \| null | null for online |
+| `cohort` | object \| null | null for standalone sessions |
 
 ---
 
-### Health Check
+## Health Check
 
 ```
-GET /api/health
+GET /api/health          Auth: none
 ```
 
-No auth required.
+---
+
+## Auth
+
+### Login
+
+```
+POST /api/auth/login     Auth: none
+```
+
+**Request body**
+```json
+{ "email": "rahul@example.com", "password": "rahul@example.com" }
+```
 
 **Response `200`**
 ```json
 {
-  "message": "Service is up and running",
-  "data": "UP"
+  "message": "Login successful",
+  "data": {
+    "email": "rahul@example.com",
+    "fullName": "Rahul Das",
+    "role": "LEARNER",
+    "token": "eyJhbGci..."
+  }
 }
 ```
 
+Use the `token` as a `Bearer` token in the `Authorization` header for all protected endpoints:
+```
+Authorization: Bearer eyJhbGci...
+```
+
+| Status | Message |
+|--------|---------|
+| `401` | `"Invalid credentials"` |
+
 ---
 
-## Course APIs
+## Session APIs  _(public — no auth required)_
 
-### 1. List All Courses
+### Browse all sessions
+
+```
+GET /api/sessions
+```
+
+Returns every session (cohort-linked and standalone), ordered by start time.
+
+**Response `200`**
+```json
+{
+  "message": "16 sessions found",
+  "data": [ /* Session Object[] */ ]
+}
+```
+
+| Condition | Message |
+|-----------|---------|
+| Found | `"N sessions found"` |
+| Empty | `"No sessions available"` |
+
+---
+
+### Get session by ID
+
+```
+GET /api/sessions/{sessionId}
+```
+
+**Response `200`**
+```json
+{ "message": "Session fetched successfully", "data": { /* Session Object */ } }
+```
+
+| Status | Message |
+|--------|---------|
+| `404` | `"Session not found"` |
+
+---
+
+## Cohort (Course) APIs  _(public — no auth required)_
+
+### List all cohorts
 
 ```
 GET /api/all-courses
 ```
 
-**Auth:** Any authenticated user
-
 **Response `200`**
 ```json
 {
-  "message": "Showing 10 courses",
-  "data": [
-    {
-      "id": 1,
-      "title": "Java Basics",
-      "trainingMode": "OFFLINE",
-      "startDate": "2026-12-07",
-      "endDate": "2026-12-11",
-      "durationHours": 15.00,
-      "status": "PUBLISHED",
-      "progressStatus": "IN_PROGRESS",
-      "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
-      "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
-    },
-    {
-      "id": 6,
-      "title": "React for Beginners",
-      "trainingMode": "ONLINE",
-      "trainer": { "id": 2, "name": "Arjun Roy", "email": "arjun@example.com" },
-      "location": null
-    }
-  ]
+  "message": "Showing 6 courses",
+  "data": [ /* Cohort Object[] */ ]
 }
 ```
 
-**Message variations**
-
-| Condition | Message |
-|-----------|---------|
-| Courses found | `"Showing 10 courses"` |
-| None | `"No courses are available at the moment"` |
-
 ---
 
-### 2. Get Course by ID
+### Get cohort by ID
 
 ```
 GET /api/courses/{courseId}
 ```
 
-**Auth:** Any authenticated user  
-**Path param:** `courseId`
-
 **Response `200`**
 ```json
-{
-  "message": "Course fetched successfully",
-  "data": {
-    "id": 1,
-    "title": "Java Basics",
-    "description": "Core Java for beginners",
-    "trainingMode": "OFFLINE",
-    "startDate": "2026-12-07",
-    "endDate": "2026-12-11",
-    "durationHours": 15.00,
-    "status": "PUBLISHED",
-    "progressStatus": "IN_PROGRESS",
-    "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
-    "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
-  }
-}
+{ "message": "Course fetched successfully", "data": { /* Cohort Object */ } }
 ```
-
-**Error responses**
 
 | Status | Message |
 |--------|---------|
@@ -219,75 +230,44 @@ GET /api/courses/{courseId}
 
 ---
 
-### 3. Get Sessions for a Course
-
-Returns all sessions for a course ordered by start time.
+### Get sessions for a cohort
 
 ```
 GET /api/courses/{courseId}/sessions
 ```
 
-**Auth:** Any authenticated user  
-**Path param:** `courseId`
+Returns all sessions belonging to a cohort, ordered by start time.
 
 **Response `200`**
 ```json
 {
   "message": "5 sessions found",
-  "data": [
-    {
-      "sessionId": 1,
-      "title": "Java Basics - Intro & Setup",
-      "venue": "Room 101",
-      "startAt": "2026-12-07T04:30:00Z",
-      "endAt": "2026-12-07T07:30:00Z",
-      "capacity": 30,
-      "status": "COMPLETED",
-      "course": {
-        "id": 1,
-        "title": "Java Basics",
-        "description": "Core Java for beginners",
-        "trainingMode": "OFFLINE",
-        "startDate": "2026-12-07",
-        "endDate": "2026-12-11",
-        "durationHours": 15.00,
-        "status": "PUBLISHED",
-        "progressStatus": "IN_PROGRESS",
-        "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
-        "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
-      }
-    }
-  ]
+  "data": [ /* Session Object[] */ ]
 }
 ```
 
-**Message variations**
-
 | Condition | Message |
 |-----------|---------|
-| Sessions found | `"5 sessions found"` |
-| None | `"No sessions found for this course"` |
+| Found | `"N sessions found"` |
+| Empty | `"No sessions found for this course"` |
 
 ---
 
-## Learner APIs
+## Learner APIs  _(auth: LEARNER role)_
 
-All endpoints require the authenticated user to have role `LEARNER`.  
-Dev credentials — username: `rahul@example.com` / password: `rahul@example.com`
+Dev credentials: `rahul@example.com` / `rahul@example.com`
 
 ---
 
-### 3. Enroll in a Course
+### Enroll in a cohort
+
+Enrolls in the cohort **and auto-enrolls in all its sessions**.
 
 ```
 POST /api/learner/courses/{courseId}/enroll
 ```
 
-**Auth:** LEARNER role required  
-**Path param:** `courseId`  
-**Request body:** None
-
-**Response `201 Created`**
+**Response `201`**
 ```json
 {
   "message": "You have successfully enrolled in the course",
@@ -295,38 +275,54 @@ POST /api/learner/courses/{courseId}/enroll
     "enrollmentId": 1,
     "learnerId": 5,
     "courseId": 1,
-    "enrolledAt": "2026-12-02T14:19:41.437855Z"
+    "sessionId": null,
+    "enrolledAt": "2026-12-07T14:19:41Z"
   }
 }
 ```
 
-**`data` field reference**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `enrollmentId` | number | Enrollment record ID |
-| `learnerId` | number | Learner user ID |
-| `courseId` | number | Course ID |
-| `enrolledAt` | ISO 8601 timestamp | Time of enrollment |
-
-**Error responses**
-
 | Status | Message |
 |--------|---------|
-| `401` | — |
-| `403` | `"Only learners can enroll"` |
 | `404` | `"Course not found or not available"` |
 | `409` | `"Already enrolled in this course"` |
+| `403` | `"Only learners can perform this action"` |
 
 ---
 
-### 4. My Enrolled Courses
+### Enroll in a single session
+
+Enroll directly in one session (standalone or cohort session).
+
+```
+POST /api/learner/sessions/{sessionId}/enroll
+```
+
+**Response `201`**
+```json
+{
+  "message": "You have successfully enrolled in the session",
+  "data": {
+    "enrollmentId": 7,
+    "learnerId": 5,
+    "courseId": null,
+    "sessionId": 12,
+    "enrolledAt": "2026-12-07T14:20:00Z"
+  }
+}
+```
+
+| Status | Message |
+|--------|---------|
+| `409` | `"Already enrolled in this session"` |
+| `403` | `"Only learners can perform this action"` |
+
+---
+
+### My enrolled cohorts
 
 ```
 GET /api/learner/my-courses
 ```
-
-**Auth:** LEARNER role required
 
 **Response `200`**
 ```json
@@ -335,53 +331,104 @@ GET /api/learner/my-courses
   "data": [
     {
       "enrollmentId": 1,
-      "enrolledAt": "2026-12-02T14:19:41.437855Z",
-      "id": 1,
+      "enrolledAt": "2026-12-07T14:19:41Z",
+      "courseId": 1,
       "title": "Java Basics",
       "description": "Core Java for beginners",
       "trainingMode": "OFFLINE",
-      "startDate": "2026-12-07",
+      "startDate": "2026-12-05",
       "endDate": "2026-12-11",
       "durationHours": 15.00,
       "status": "PUBLISHED",
       "progressStatus": "IN_PROGRESS",
       "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
-      "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
+      "location": { "id": 1, "name": "Deloitte Kolkata", "city": "KOLKATA" }
     }
   ]
 }
 ```
 
-**Additional fields on top of Course Object**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `enrollmentId` | number | Enrollment record ID |
-| `enrolledAt` | ISO 8601 timestamp | When the learner enrolled |
-
-**Message variations**
-
 | Condition | Message |
 |-----------|---------|
-| Has enrollments | `"You are enrolled in 2 courses"` |
+| Has enrollments | `"You are enrolled in N courses"` |
 | None | `"You have not enrolled in any courses yet"` |
-
-**Error responses**
-
-| Status | Message |
-|--------|---------|
-| `401` | — |
-| `403` | `"Only learners can view enrolled courses"` |
 
 ---
 
-### 5. Learner Dashboard
+### My sessions (all enrolled)
+
+All sessions the learner is enrolled in (via cohort or direct), all statuses, ordered by start time.
+
+```
+GET /api/learner/sessions
+```
+
+**Response `200`**
+```json
+{
+  "message": "You are enrolled in 8 sessions",
+  "data": [ /* Session Object[] */ ]
+}
+```
+
+| Condition | Message |
+|-----------|---------|
+| Has sessions | `"You are enrolled in N sessions"` |
+| None | `"You have no enrolled sessions"` |
+
+---
+
+### My upcoming sessions
+
+Future `SCHEDULED` sessions the learner is enrolled in, ordered by start time.
+
+```
+GET /api/learner/sessions/upcoming
+```
+
+**Response `200`**
+```json
+{
+  "message": "You have 3 upcoming sessions",
+  "data": [ /* Session Object[] */ ]
+}
+```
+
+| Condition | Message |
+|-----------|---------|
+| Has sessions | `"You have N upcoming sessions"` |
+| None | `"No upcoming sessions"` |
+
+---
+
+### My completed sessions
+
+`COMPLETED` sessions the learner is enrolled in, most recent first.
+
+```
+GET /api/learner/sessions/completed
+```
+
+**Response `200`**
+```json
+{
+  "message": "You have 5 completed sessions",
+  "data": [ /* Session Object[] */ ]
+}
+```
+
+| Condition | Message |
+|-----------|---------|
+| Has sessions | `"You have N completed sessions"` |
+| None | `"No completed sessions"` |
+
+---
+
+### Dashboard
 
 ```
 GET /api/learner/dashboard
 ```
-
-**Auth:** LEARNER role required
 
 **Response `200`**
 ```json
@@ -392,207 +439,57 @@ GET /api/learner/dashboard
     "totalLearningHours": 25.00,
     "upcomingSessions": [
       {
-        "sessionId": 2,
+        "sessionId": 4,
         "courseId": 1,
         "courseTitle": "Java Basics",
-        "sessionTitle": "Java Basics - Day 2",
+        "sessionTitle": "Java Basics - Exception Handling",
         "venue": "Room 101",
-        "startAt": "2026-12-08T04:30:00Z",
-        "endAt": "2026-12-08T07:30:00Z",
+        "startAt": "2026-12-10T04:30:00Z",
+        "endAt": "2026-12-10T07:30:00Z",
         "capacity": 30
       },
       {
         "sessionId": 12,
-        "courseId": 6,
-        "courseTitle": "React for Beginners",
-        "sessionTitle": "React - State & Hooks",
-        "venue": null,
-        "startAt": "2026-12-09T05:30:00Z",
-        "endAt": "2026-12-09T07:30:00Z",
-        "capacity": 50
+        "courseId": null,
+        "courseTitle": "Cybersecurity Essentials",
+        "sessionTitle": "Cybersecurity Essentials",
+        "venue": "Seminar Hall",
+        "startAt": "2027-01-26T04:30:00Z",
+        "endAt": "2027-01-26T11:30:00Z",
+        "capacity": 35
       }
     ]
   }
 }
 ```
 
-**`data` field reference**
+> `courseId` is `null` for standalone sessions. `courseTitle` falls back to the session title.
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `totalRegisteredCourses` | number | Total courses enrolled in |
-| `totalLearningHours` | decimal | Sum of `durationHours` across enrolled courses |
-| `upcomingSessions` | array | Next 10 scheduled sessions (future start time) from enrolled courses |
-
-**`upcomingSessions[]` fields**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `sessionId` | number | Session ID |
-| `courseId` | number | Parent course ID |
-| `courseTitle` | string | Parent course title |
-| `sessionTitle` | string | Session title |
-| `venue` | string \| null | Room/venue — `null` for online |
-| `startAt` | ISO 8601 timestamp | Session start (UTC) |
-| `endAt` | ISO 8601 timestamp | Session end (UTC) |
-| `capacity` | number | Max participants |
-
-**Error responses**
-
-| Status | Message |
-|--------|---------|
-| `401` | — |
-| `403` | `"Only learners can view their dashboard"` |
+| Field | Description |
+|-------|-------------|
+| `totalRegisteredCourses` | Count of cohort enrollments |
+| `totalLearningHours` | Sum of cohort `durationHours` |
+| `upcomingSessions` | Next 10 SCHEDULED sessions (cohort + direct), by start time |
 
 ---
 
-### 6. My Upcoming Sessions
+## Complete API Surface
 
-Returns all future `SCHEDULED` sessions from courses the learner is enrolled in, ordered by start time.
-
-```
-GET /api/learner/sessions/upcoming
-```
-
-**Auth:** LEARNER role required
-
-**Response `200`**
-```json
-{
-  "message": "You have 3 upcoming sessions",
-  "data": [
-    {
-      "sessionId": 4,
-      "title": "Java Basics - Exception Handling",
-      "venue": "Room 101",
-      "startAt": "2026-12-10T04:30:00Z",
-      "endAt": "2026-12-10T07:30:00Z",
-      "capacity": 30,
-      "status": "SCHEDULED",
-      "course": {
-        "id": 1,
-        "title": "Java Basics",
-        "description": "Core Java for beginners",
-        "trainingMode": "OFFLINE",
-        "startDate": "2026-12-07",
-        "endDate": "2026-12-11",
-        "durationHours": 15.00,
-        "status": "PUBLISHED",
-        "progressStatus": "IN_PROGRESS",
-        "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
-        "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
-      }
-    },
-    {
-      "sessionId": 10,
-      "title": "React - Routing & Forms",
-      "venue": null,
-      "startAt": "2026-12-11T05:30:00Z",
-      "endAt": "2026-12-11T07:30:00Z",
-      "capacity": 50,
-      "status": "SCHEDULED",
-      "course": {
-        "id": 6,
-        "title": "React for Beginners",
-        "trainingMode": "ONLINE",
-        "location": null
-      }
-    }
-  ]
-}
-```
-
-**Message variations**
-
-| Condition | Message |
-|-----------|---------|
-| Has sessions | `"You have 3 upcoming sessions"` |
-| None | `"No upcoming sessions"` |
-
-**Error responses**
-
-| Status | Message |
-|--------|---------|
-| `401` | — |
-| `403` | `"Only learners can view sessions"` |
-
----
-
-### 7. Get Session by ID
-
-```
-GET /api/learner/sessions/{sessionId}
-```
-
-**Auth:** Any authenticated user  
-**Path param:** `sessionId`
-
-**Response `200`**
-```json
-{
-  "message": "Session fetched successfully",
-  "data": {
-    "sessionId": 4,
-    "title": "Java Basics - Exception Handling",
-    "venue": "Room 101",
-    "startAt": "2026-12-10T04:30:00Z",
-    "endAt": "2026-12-10T07:30:00Z",
-    "capacity": 30,
-    "status": "SCHEDULED",
-    "course": {
-      "id": 1,
-      "title": "Java Basics",
-      "description": "Core Java for beginners",
-      "trainingMode": "OFFLINE",
-      "startDate": "2026-12-07",
-      "endDate": "2026-12-11",
-      "durationHours": 15.00,
-      "status": "PUBLISHED",
-      "progressStatus": "IN_PROGRESS",
-      "trainer": { "id": 1, "name": "Ananya Sen", "email": "ananya@example.com" },
-      "location": { "id": 1, "name": "Kolkata Training Centre", "city": "KOLKATA" }
-    }
-  }
-}
-```
-
-**Error responses**
-
-| Status | Message |
-|--------|---------|
-| `404` | `"Session not found"` |
-
----
-
-## Enum Reference
-
-### Training Mode
-| Value | Meaning |
-|-------|---------|
-| `ONLINE` | Virtual / remote |
-| `OFFLINE` | In-person classroom |
-
-### Course Status
-| Value | Meaning |
-|-------|---------|
-| `DRAFT` | Not published |
-| `PUBLISHED` | Active and enrollable |
-| `ARCHIVED` | Closed |
-
-### Course Progress
-| Value | Meaning |
-|-------|---------|
-| `NOT_STARTED` | Not started yet |
-| `IN_PROGRESS` | Currently running |
-| `COMPLETED` | Finished |
-
-### Session Status
-| Value | Meaning |
-|-------|---------|
-| `SCHEDULED` | Upcoming |
-| `ONGOING` | In progress |
-| `COMPLETED` | Done |
-| `CANCELLED` | Cancelled |
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/health` | None | Health check |
+| `GET` | `/api/sessions` | None | Browse all sessions |
+| `GET` | `/api/sessions/{sessionId}` | None | Get session by ID |
+| `GET` | `/api/all-courses` | Any | List all cohorts |
+| `GET` | `/api/courses/{courseId}` | Any | Get cohort by ID |
+| `GET` | `/api/courses/{courseId}/sessions` | Any | Sessions in a cohort |
+| `POST` | `/api/learner/courses/{courseId}/enroll` | LEARNER | Enroll in cohort + all its sessions |
+| `POST` | `/api/learner/sessions/{sessionId}/enroll` | LEARNER | Enroll in a single session |
+| `GET` | `/api/learner/my-courses` | LEARNER | My enrolled cohorts |
+| `GET` | `/api/learner/sessions` | LEARNER | All my enrolled sessions |
+| `GET` | `/api/learner/sessions/upcoming` | LEARNER | My upcoming sessions |
+| `GET` | `/api/learner/sessions/completed` | LEARNER | My completed sessions |
+| `GET` | `/api/learner/dashboard` | LEARNER | Dashboard summary |
 
 ---
 
@@ -611,14 +508,14 @@ GET /api/learner/sessions/{sessionId}
 | TRAINER | priya@example.com | priya@example.com |
 | TRAINER | karan@example.com | karan@example.com |
 
-> Password = email is a dev-only placeholder.
-
 ---
 
 ## Notes
 
-- All timestamps are UTC in ISO 8601 format.
+- All timestamps are UTC ISO 8601.
 - Dates (`startDate`, `endDate`) are `YYYY-MM-DD`.
-- `location` is `null` for `ONLINE` courses/sessions.
-- Dashboard `upcomingSessions` only shows `SCHEDULED` sessions with `start_at > NOW()`, max 10.
-- Only `PUBLISHED` courses can be enrolled in — `DRAFT`/`ARCHIVED` return `404`.
+- `location` and `venue` are `null` for online sessions.
+- `cohort` is `null` for standalone sessions (not part of any cohort).
+- Enrolling in a cohort auto-enrolls the learner in all sessions of that cohort.
+- Only `PUBLISHED` cohorts can be enrolled in — `DRAFT`/`ARCHIVED` return `404`.
+- Dashboard includes sessions from both cohort enrollments and direct session enrollments.
