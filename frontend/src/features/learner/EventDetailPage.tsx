@@ -59,6 +59,13 @@ function formatDate(dateStr: string): string {
   }).format(d)
 }
 
+/** Show a single date if start and end fall on the same calendar day. */
+function formatDateRange(startStr: string, endStr: string): string {
+  const start = formatDate(startStr)
+  const end = formatDate(endStr)
+  return start === end ? start : `${start} → ${end}`
+}
+
 function categoryLabel(mode: string, location: LocationInfo | null) {
   if (mode === 'ONLINE') return 'ONLINE EVENT'
   return location ? `${location.city.toUpperCase()} · CLASSROOM` : 'CLASSROOM EVENT'
@@ -157,7 +164,7 @@ export function EventDetailPage() {
           )}
 
           <div className="course-meta">
-            <span><CalendarDays size={16} /> {formatDate(event.startAt)} → {formatDate(event.endAt)}</span>
+            <span><CalendarDays size={16} /> {formatDateRange(event.startAt, event.endAt)}</span>
             <span><Clock3 size={16} /> {event.durationHours} Hours</span>
             <span><Award size={16} /> {progressLabel[event.progressStatus] ?? event.progressStatus}</span>
             <span><Star size={16} fill="currentColor" /> 4.9 Rating</span>

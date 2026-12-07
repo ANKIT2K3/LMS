@@ -14,6 +14,13 @@ export const titleCase = (s: string) =>
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
+/** Show single date if start and end are the same calendar day, otherwise a range. */
+function fmtDateRange(startIso: string, endIso: string): string {
+  const start = fmtDate(startIso)
+  const end = fmtDate(endIso)
+  return start === end ? start : `${start} – ${end}`
+}
+
 const BANNER_COLORS = [
   "course-card__banner--color-0",
   "course-card__banner--color-1",
@@ -42,7 +49,7 @@ export function EventCard({ event }: { event: Event }) {
         <p className="course-card__desc">{description}</p>
 
         <p className="course-card__meta">
-          {durationHours}h · {fmtDate(event.startAt)} – {fmtDate(event.endAt)}
+          {durationHours}h · {fmtDateRange(event.startAt, event.endAt)}
         </p>
         <p className="course-card__meta">Trainer: {trainer.name}</p>
 
