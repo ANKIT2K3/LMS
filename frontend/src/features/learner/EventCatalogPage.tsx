@@ -258,7 +258,7 @@ export function EventCatalogPage() {
       if (q && !`${e.title} ${e.description}`.toLowerCase().includes(q)) return false;
       // Enrollment filter
       if (enrolled !== "all" && enrolledIds === null) return false;
-      const isEnrolled = enrolledIds?.has(e.sessionId) ?? false;
+      const isEnrolled = enrolledIds?.has(e.eventId) ?? false;
       if (enrolled === "enrolled"     && !isEnrolled) return false;
       if (enrolled === "not-enrolled" &&  isEnrolled) return false;
       return true;
@@ -337,7 +337,7 @@ export function EventCatalogPage() {
 
       <div className="catalog__grid">
         {filtered.map((event) => (
-          <EventCard key={event.sessionId} event={event} />
+          <EventCard key={event.eventId} event={event} />
         ))}
       </div>
     </div>

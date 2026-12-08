@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 
