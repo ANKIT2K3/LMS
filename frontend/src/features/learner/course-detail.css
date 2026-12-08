@@ -430,3 +430,23 @@
     font-size: var(--text-meta);
   }
 }
+
+/* Session title link inside track detail */
+.learning-track-detail__session-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+.learning-track-detail__session-link:hover h3 {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+/* Make the View link look like the action button */
+a.learning-track-detail__action {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}

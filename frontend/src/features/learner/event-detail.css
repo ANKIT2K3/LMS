@@ -21,9 +21,14 @@
   background: transparent;
   color: var(--color-text-secondary);
   font-weight: var(--weight-medium);
+  text-decoration: none;
+  cursor: pointer;
 }
 
-.event-detail__back:hover { color: var(--color-secondary); }
+.event-detail__back:hover {
+  color: var(--color-secondary);
+  text-decoration: none;
+}
 .event-detail__feedback { color: var(--color-text-secondary); }
 
 .event-detail__hero {

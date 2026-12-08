@@ -89,3 +89,11 @@
   .my-trainings__certs { grid-template-columns: 1fr; }
   .my-trainings__row { flex-wrap: wrap; }
 }
+
+/* Empty state text */
+.my-trainings__empty {
+  color: var(--mt-muted);
+  font-size: 13px;
+  padding: var(--space-2, 8px) 0;
+  margin: 0;
+}

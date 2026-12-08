@@ -61,13 +61,6 @@ const sessionStatusLabel: Record<SessionUIStatus, string> = {
   scheduled:  'Scheduled soon',
 }
 
-const actionLabel: Record<SessionUIStatus, string> = {
-  completed:  'Done',
-  registered: 'Registered',
-  available:  'Available',
-  scheduled:  'Coming soon',
-}
-
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 type PageState =
@@ -240,18 +233,21 @@ export function LearningTrackDetailPage() {
                   {uiStatus === 'completed' ? <Check size={14} /> : index + 1}
                 </span>
                 <div className="learning-track-detail__session-copy">
-                  <h3>{session.title}</h3>
+                  <Link
+                    to={`${paths.learner}/tracks/${trackId}/sessions/${session.sessionId}`}
+                    className="learning-track-detail__session-link"
+                  >
+                    <h3>{session.title}</h3>
+                  </Link>
                   <p>{sessionStatusLabel[uiStatus]}</p>
                 </div>
-                <button
+                <Link
+                  to={`${paths.learner}/tracks/${trackId}/sessions/${session.sessionId}`}
                   className="learning-track-detail__action"
-                  type="button"
-                  disabled
-                  aria-label={`${actionLabel[uiStatus]}: ${session.title}`}
+                  aria-label={`View details: ${session.title}`}
                 >
-                  {actionLabel[uiStatus]}
-                  {uiStatus === 'completed' && <Check size={12} aria-hidden="true" />}
-                </button>
+                  View
+                </Link>
               </li>
             )
           })}

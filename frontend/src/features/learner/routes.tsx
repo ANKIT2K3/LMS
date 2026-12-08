@@ -8,6 +8,7 @@ import { EventCatalogPage } from './EventCatalogPage'
 import { EventDetailPage } from './EventDetailPage'
 import { LearningTrackDetailPage } from './LearningTrackDetailPage'
 import { LearningTracksPage } from './LearningTracksPage'
+import { SessionDetailPage } from './SessionDetailPage'
 
 export const learnerRoutes: WorkspaceRoute[] = [
   {
@@ -29,6 +30,10 @@ export const learnerRoutes: WorkspaceRoute[] = [
   {
     path: 'tracks/:trackId',
     Component: LearningTrackDetailPage,
+  },
+  {
+    path: 'tracks/:trackId/sessions/:sessionId',
+    Component: SessionDetailPage,
   },
   {
     path: 'my-trainings',

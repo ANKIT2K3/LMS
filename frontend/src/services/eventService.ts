@@ -17,7 +17,7 @@ export interface EventLocation {
 
 /** Matches the backend EventDetail record for standalone events */
 export interface Event {
-  eventId: number;         // backend field name (eventId, not sessionId)
+  eventId: number;
   title: string;
   description: string;
   trainingMode: TrainingMode;
@@ -31,12 +31,43 @@ export interface Event {
   venue: string | null;
 }
 
+/** Matches the backend SessionDetail record (cohort sessions + events) */
+export interface SessionItem {
+  sessionId: number;
+  title: string;
+  description: string;
+  trainingMode: TrainingMode;
+  startAt: string;
+  endAt: string;
+  durationHours: number;
+  status: string;
+  progressStatus: ProgressStatus;
+  trainer: Trainer;
+  location: EventLocation | null;
+  venue: string | null;
+  meetingUrl: string | null;
+  cohort: {
+    id: number;
+    title: string;
+  } | null;
+}
+
 interface EventsResponse {
   message: string;
   data: Event[];
 }
 
+interface SessionsResponse {
+  message: string;
+  data: SessionItem[];
+}
+
 export async function fetchEvents(signal?: AbortSignal): Promise<Event[]> {
   const res = await api.get<EventsResponse>("/events", { signal });
+  return res.data.data;
+}
+
+export async function fetchSessions(signal?: AbortSignal): Promise<SessionItem[]> {
+  const res = await api.get<SessionsResponse>("/sessions", { signal });
   return res.data.data;
 }
