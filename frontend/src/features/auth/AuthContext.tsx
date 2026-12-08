@@ -18,6 +18,7 @@ export interface AuthSession {
 type AuthState = {
   user: AuthUser | null
   isPreview: boolean
+  previewReady: boolean
   setSession: (session: AuthSession) => void
   signOut: () => void
   setPreviewRole: (role: Role | null) => void
@@ -28,8 +29,9 @@ const previewKey = 'lms.dev.preview-role'
 const previewTokenKey = 'lms.dev.preview-token'
 
 // Dev credentials keyed by role
-const DEV_CREDENTIALS: Partial<Record<Role, { email: string; password: string }>> = {
-  learner: { email: 'rahul@example.com', password: 'rahul@example.com' },
+const DEV_CREDENTIALS: Partial<Record<Role, { email: string; password: string; role: string }>> = {
+  learner: { email: 'rahul@example.com', password: 'rahul@example.com', role: 'LEARNER' },
+  trainer: { email: 'ananya@example.com', password: 'ananya@example.com', role: 'TRAINER' },
 }
 
 function readPreviewRole(): Role | null {
@@ -60,6 +62,11 @@ if (_earlyToken) setApiAccessToken(_earlyToken)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setRealSession] = useState<AuthSession | null>(null)
   const [previewRole, setPreviewRoleState] = useState(readPreviewRole)
+  const [previewReady, setPreviewReady] = useState(() => {
+    // If we restored a token from sessionStorage, we're ready immediately.
+    // If no preview role is active at all, also ready (nothing to wait for).
+    return !!_earlyToken || !readPreviewRole()
+  })
   const previewTokenRef = useRef<string | null>(_earlyToken)
 
   const setPreviewRole = useCallback((role: Role | null) => {
@@ -72,11 +79,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const creds = role ? DEV_CREDENTIALS[role] : undefined
     if (creds) {
+      setPreviewReady(false)
       console.log('[AuthContext] setPreviewRole — firing login for', role)
       axios
-        .post<{ data: { token: string } }>('/api/auth/login', creds)
+        .post<{ token: string; email: string; fullName: string; role: string }>('/api/auth/login', creds)
         .then(res => {
-          const token = res.data.data.token
+          const token = res.data.token
           console.log('[AuthContext] login success — token:', token.slice(0, 20) + '…')
           previewTokenRef.current = token
           setApiAccessToken(token)
@@ -88,9 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setApiAccessToken(null)
           try { sessionStorage.removeItem(previewTokenKey) } catch { /* ok */ }
         })
+        .finally(() => setPreviewReady(true))
     } else {
       previewTokenRef.current = null
       setApiAccessToken(null)
+      setPreviewReady(true)
       try { sessionStorage.removeItem(previewTokenKey) } catch { /* ok */ }
     }
   }, [])
@@ -117,6 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{
       user: session?.user ?? previewUser,
       isPreview: !session && !!previewUser,
+      previewReady: !!session || previewReady,
       setSession,
       signOut,
       setPreviewRole,

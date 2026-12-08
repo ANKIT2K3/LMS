@@ -6,19 +6,19 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 /**
  * Wraps Spring's UserDetails so that @AuthenticationPrincipal can resolve
- * to our UserAccount domain object via the AuthenticationPrincipalArgumentResolver.
+ * to our User domain object via the AuthenticationPrincipalArgumentResolver.
  */
 public class LmsUserDetails implements UserDetails {
 
     private final UserDetails delegate;
-    private final UserAccount account;
+    private final User account;
 
-    public LmsUserDetails(UserDetails delegate, UserAccount account) {
+    public LmsUserDetails(UserDetails delegate, User account) {
         this.delegate = delegate;
         this.account = account;
     }
 
-    public UserAccount getAccount() {
+    public User getAccount() {
         return account;
     }
 
@@ -28,5 +28,5 @@ public class LmsUserDetails implements UserDetails {
     @Override public boolean isAccountNonExpired()   { return delegate.isAccountNonExpired(); }
     @Override public boolean isAccountNonLocked()    { return delegate.isAccountNonLocked(); }
     @Override public boolean isCredentialsNonExpired() { return delegate.isCredentialsNonExpired(); }
-    @Override public boolean isEnabled()   { return account.isActive(); }
+    @Override public boolean isEnabled()   { return account.isEnabled(); }
 }
