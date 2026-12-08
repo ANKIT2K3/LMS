@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +15,12 @@ import org.springframework.web.server.ResponseStatusException;
 public class LearnerSessionService {
 
     private final TrainingSessionRepository sessions;
+    private final SessionMaterialRepository materials;
 
-    public LearnerSessionService(TrainingSessionRepository sessions) {
+    public LearnerSessionService(TrainingSessionRepository sessions,
+                                  SessionMaterialRepository materials) {
         this.sessions = sessions;
+        this.materials = materials;
     }
 
     // ── Public catalog ────────────────────────────────────────────────────────
@@ -23,23 +28,32 @@ public class LearnerSessionService {
     /** All sessions — cohort sessions + events combined (catalog browse). */
     @Transactional(readOnly = true)
     public List<SessionDetail> getAllSessions() {
-        return sessions.findAllSessions()
-                .stream().map(LearnerSessionService::toDetail).toList();
+        List<SessionDetailRow> rows = sessions.findAllSessions();
+        Map<Long, List<MaterialInfo>> matsBySession = batchLoadMaterials(
+                rows.stream().map(SessionDetailRow::getSession_id).toList());
+        return rows.stream()
+                .map(r -> toDetail(r, matsBySession.getOrDefault(r.getSession_id(), List.of())))
+                .toList();
     }
 
     /** All events — standalone sessions not linked to any cohort. */
     @Transactional(readOnly = true)
     public List<EventDetail> getAllEvents() {
-        return sessions.findAllEvents()
-                .stream().map(LearnerSessionService::toEventDetail).toList();
+        List<SessionDetailRow> rows = sessions.findAllEvents();
+        Map<Long, List<MaterialInfo>> matsBySession = batchLoadMaterials(
+                rows.stream().map(SessionDetailRow::getSession_id).toList());
+        return rows.stream()
+                .map(r -> toEventDetail(r, matsBySession.getOrDefault(r.getSession_id(), List.of())))
+                .toList();
     }
 
     /** Single session or event by ID. */
     @Transactional(readOnly = true)
     public SessionDetail getSessionById(Long sessionId) {
-        return sessions.findSessionDetailById(sessionId)
-                .map(LearnerSessionService::toDetail)
+        SessionDetailRow r = sessions.findSessionDetailById(sessionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
+        List<MaterialInfo> mats = fetchMaterials(sessionId);
+        return toDetail(r, mats);
     }
 
     /** Single standalone event by ID — response uses eventId instead of sessionId. */
@@ -47,14 +61,15 @@ public class LearnerSessionService {
     public EventDetail getEventById(Long eventId) {
         SessionDetailRow r = sessions.findSessionDetailById(eventId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
-        return toEventDetail(r);
+        List<MaterialInfo> mats = fetchMaterials(eventId);
+        return toEventDetail(r, mats);
     }
 
     /** All sessions belonging to a cohort. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getSessionsByCohort(Long cohortId) {
         return sessions.findSessionsByCohortId(cohortId)
-                .stream().map(LearnerSessionService::toDetail).toList();
+                .stream().map(r -> toDetail(r, List.of())).toList();
     }
 
     // ── Learner — events (standalone, direct enrollment) ─────────────────────
@@ -63,14 +78,14 @@ public class LearnerSessionService {
     @Transactional(readOnly = true)
     public List<SessionDetail> getEnrolledEvents(Long learnerId) {
         return sessions.findEnrolledEventsForLearner(learnerId)
-                .stream().map(LearnerSessionService::toDetail).toList();
+                .stream().map(r -> toDetail(r, List.of())).toList();
     }
 
     /** Upcoming SCHEDULED events the learner is directly enrolled in. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getUpcomingEvents(Long learnerId) {
         return sessions.findUpcomingEventsForLearner(learnerId)
-                .stream().map(LearnerSessionService::toDetail).toList();
+                .stream().map(r -> toDetail(r, List.of())).toList();
     }
 
     // ── Learner — cohort sessions (via cohort enrollment) ────────────────────
@@ -79,7 +94,7 @@ public class LearnerSessionService {
     @Transactional(readOnly = true)
     public List<SessionDetail> getUpcomingCohortSessions(Long learnerId) {
         return sessions.findUpcomingCohortSessionsForLearner(learnerId)
-                .stream().map(LearnerSessionService::toDetail).toList();
+                .stream().map(r -> toDetail(r, List.of())).toList();
     }
 
     // ── Learner — history & completed (all types) ─────────────────────────────
@@ -88,26 +103,46 @@ public class LearnerSessionService {
     @Transactional(readOnly = true)
     public List<SessionDetail> getSessionHistory(Long learnerId) {
         return sessions.findSessionHistoryForLearner(learnerId)
-                .stream().map(LearnerSessionService::toDetail).toList();
+                .stream().map(r -> toDetail(r, List.of())).toList();
     }
 
     /** Completed sessions/events across both direct and cohort enrollments. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getCompletedSessions(Long learnerId) {
         return sessions.findCompletedSessionsForLearner(learnerId)
-                .stream().map(LearnerSessionService::toDetail).toList();
+                .stream().map(r -> toDetail(r, List.of())).toList();
     }
 
     // ── Mapper ────────────────────────────────────────────────────────────────
 
-    private static SessionDetail toDetail(SessionDetailRow r) {
+    private List<MaterialInfo> fetchMaterials(Long sessionId) {
+        return materials.findBySessionIdOrderBySortOrderAsc(sessionId)
+                .stream()
+                .map(m -> new MaterialInfo(m.getId(), m.getTitle(), m.getMaterialUrl(),
+                        m.getMaterialType(), m.getSortOrder()))
+                .toList();
+    }
+
+    /** Fetch materials for multiple sessions in a single query, grouped by session ID. */
+    private Map<Long, List<MaterialInfo>> batchLoadMaterials(List<Long> sessionIds) {
+        if (sessionIds.isEmpty()) return Map.of();
+        return materials.findAllBySessionIds(sessionIds)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        SessionMaterial::getSessionId,
+                        Collectors.mapping(
+                                m -> new MaterialInfo(m.getId(), m.getTitle(), m.getMaterialUrl(),
+                                        m.getMaterialType(), m.getSortOrder()),
+                                Collectors.toList())));
+    }
+
+    private static SessionDetail toDetail(SessionDetailRow r, List<MaterialInfo> mats) {
         TrainerInfo trainer = new TrainerInfo(
                 r.getTrainer_id(), r.getTrainer_name(), r.getTrainer_email());
 
         LocationInfo location = r.getLocation_id() == null ? null
                 : new LocationInfo(r.getLocation_id(), r.getLocation_name(), r.getCity_name());
 
-        // Cohort is null for standalone events
         CohortInfo cohort = r.getCohort_id() == null ? null
                 : new CohortInfo(
                         r.getCohort_id(),
@@ -124,6 +159,7 @@ public class LearnerSessionService {
                 r.getSession_title(),
                 r.getSession_description(),
                 r.getVenue(),
+                r.getMeeting_url(),
                 r.getStart_at(),
                 r.getEnd_at(),
                 r.getCapacity(),
@@ -133,10 +169,11 @@ public class LearnerSessionService {
                 r.getSession_duration_hours(),
                 trainer,
                 location,
-                cohort);
+                cohort,
+                mats);
     }
 
-    private static EventDetail toEventDetail(SessionDetailRow r) {
+    private static EventDetail toEventDetail(SessionDetailRow r, List<MaterialInfo> mats) {
         TrainerInfo  trainer  = new TrainerInfo(r.getTrainer_id(), r.getTrainer_name(), r.getTrainer_email());
         LocationInfo location = r.getLocation_id() == null ? null
                 : new LocationInfo(r.getLocation_id(), r.getLocation_name(), r.getCity_name());
@@ -145,6 +182,7 @@ public class LearnerSessionService {
                 r.getSession_title(),
                 r.getSession_description(),
                 r.getVenue(),
+                r.getMeeting_url(),
                 r.getStart_at(),
                 r.getEnd_at(),
                 r.getCapacity(),
@@ -153,7 +191,8 @@ public class LearnerSessionService {
                 r.getSession_progress_status(),
                 r.getSession_duration_hours(),
                 trainer,
-                location);
+                location,
+                mats);
     }
 
     // ── Response records ──────────────────────────────────────────────────────
@@ -161,6 +200,8 @@ public class LearnerSessionService {
     public record TrainerInfo(Long id, String name, String email) {}
 
     public record LocationInfo(Long id, String name, String city) {}
+
+    public record MaterialInfo(Long id, String title, String materialUrl, String materialType, int sortOrder) {}
 
     /**
      * The cohort this session belongs to.
@@ -185,6 +226,7 @@ public class LearnerSessionService {
             String     title,
             String     description,
             String     venue,
+            String     meetingUrl,
             Instant    startAt,
             Instant    endAt,
             Integer    capacity,
@@ -192,9 +234,10 @@ public class LearnerSessionService {
             String     trainingMode,
             String     progressStatus,
             BigDecimal durationHours,
-            TrainerInfo  trainer,
-            LocationInfo location,
-            CohortInfo   cohort) {}
+            TrainerInfo    trainer,
+            LocationInfo   location,
+            CohortInfo     cohort,
+            List<MaterialInfo> materials) {}
 
     /**
      * Standalone event detail — uses eventId instead of sessionId.
@@ -205,6 +248,7 @@ public class LearnerSessionService {
             String     title,
             String     description,
             String     venue,
+            String     meetingUrl,
             Instant    startAt,
             Instant    endAt,
             Integer    capacity,
@@ -212,6 +256,7 @@ public class LearnerSessionService {
             String     trainingMode,
             String     progressStatus,
             BigDecimal durationHours,
-            TrainerInfo  trainer,
-            LocationInfo location) {}
+            TrainerInfo    trainer,
+            LocationInfo   location,
+            List<MaterialInfo> materials) {}
 }

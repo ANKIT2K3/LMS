@@ -39,11 +39,13 @@ DECLARE
     s24 BIGINT; s25 BIGINT; s26 BIGINT; s27 BIGINT; s28 BIGINT;  -- coh6 (all COMPLETED)
 
     -- ── Events (standalone sessions — not linked to any cohort) ──────────────
-    si1 BIGINT;   -- Python for Data Analysis   — Pune
-    si2 BIGINT;   -- React Hooks Workshop        — Chennai
-    si3 BIGINT;   -- Cybersecurity Essentials    — Noida
-    si4 BIGINT;   -- AWS Cloud Overview          — Ahmedabad
-    si5 BIGINT;   -- TypeScript Generics         — Mumbai
+    si1 BIGINT;   -- Python for Data Analysis   — Pune        (OFFLINE)
+    si2 BIGINT;   -- React Hooks Workshop        — Chennai     (OFFLINE)
+    si3 BIGINT;   -- Cybersecurity Essentials    — Noida       (OFFLINE)
+    si4 BIGINT;   -- AWS Cloud Overview          — Ahmedabad   (OFFLINE)
+    si5 BIGINT;   -- TypeScript Generics         — Mumbai      (OFFLINE)
+    si6 BIGINT;   -- GraphQL Fundamentals        — ONLINE
+    si7 BIGINT;   -- Microservices with Spring   — ONLINE
 
 BEGIN
 
@@ -452,7 +454,72 @@ BEGIN
             '2027-02-09 11:00+05:30', '2027-02-09 16:00+05:30', 25, 5.00, 'NOT_STARTED', 'SCHEDULED')
     RETURNING session_id INTO si5;
 
+    INSERT INTO sessions (course_id, trainer_id, title, description, training_mode, location_id, venue,
+                          start_at, end_at, capacity, duration_hours, progress_status, status, meeting_url)
+    VALUES (NULL, t1, 'GraphQL Fundamentals',
+            'Schema design, resolvers, queries, mutations and subscriptions with Apollo',
+            'ONLINE', NULL, NULL,
+            '2027-02-16 10:00+05:30', '2027-02-16 14:00+05:30', 50, 4.00, 'NOT_STARTED', 'SCHEDULED',
+            'https://teams.microsoft.com/l/meetup-join/graphql-fundamentals-2027')
+    RETURNING session_id INTO si6;
+
+    INSERT INTO sessions (course_id, trainer_id, title, description, training_mode, location_id, venue,
+                          start_at, end_at, capacity, duration_hours, progress_status, status, meeting_url)
+    VALUES (NULL, t2, 'Microservices with Spring Cloud',
+            'Service discovery, API gateway, circuit breakers and distributed tracing',
+            'ONLINE', NULL, NULL,
+            '2027-02-23 10:00+05:30', '2027-02-23 16:00+05:30', 40, 6.00, 'NOT_STARTED', 'SCHEDULED',
+            'https://teams.microsoft.com/l/meetup-join/microservices-spring-2027')
+    RETURNING session_id INTO si7;
+
     -- No enrollments seeded — enroll via the API from the frontend.
+
+    -- =========================================================================
+    -- SESSION MATERIALS
+    -- =========================================================================
+
+    -- coh1 s1: Java Basics - Intro & Setup
+    INSERT INTO session_materials (session_id, title, material_url, material_type, sort_order)
+    VALUES (s1, 'JDK Setup Guide',          'https://docs.example.com/java/jdk-setup.pdf',       'DOCUMENT', 1),
+           (s1, 'Java Basics Slides',        'https://docs.example.com/java/intro-slides.pdf',    'SLIDE',    2),
+           (s1, 'Java in 100 Seconds',       'https://www.youtube.com/watch?v=l9AzO1FMgM8',       'VIDEO',    3);
+
+    -- coh1 s2: OOP Fundamentals
+    INSERT INTO session_materials (session_id, title, material_url, material_type, sort_order)
+    VALUES (s2, 'OOP Concepts Cheatsheet',  'https://docs.example.com/java/oop-cheatsheet.pdf',  'DOCUMENT', 1),
+           (s2, 'OOP Deep Dive Slides',      'https://docs.example.com/java/oop-slides.pdf',      'SLIDE',    2);
+
+    -- coh2 s6: Spring Boot - Project Setup
+    INSERT INTO session_materials (session_id, title, material_url, material_type, sort_order)
+    VALUES (s6, 'Spring Initializr Walkthrough', 'https://docs.example.com/spring/setup.pdf',    'DOCUMENT', 1),
+           (s6, 'Spring Boot Reference Docs',    'https://docs.spring.io/spring-boot/docs/current/reference/html/', 'LINK', 2),
+           (s6, 'Spring Boot Quickstart Video',  'https://www.youtube.com/watch?v=9SGDpanrc8U',  'VIDEO',    3);
+
+    -- coh5 s19: Docker - Containers & Images
+    INSERT INTO session_materials (session_id, title, material_url, material_type, sort_order)
+    VALUES (s19, 'Docker Official Docs',       'https://docs.docker.com/get-started/',            'LINK',     1),
+           (s19, 'Dockerfile Reference Sheet',  'https://docs.example.com/docker/dockerfile.pdf', 'DOCUMENT', 2),
+           (s19, 'Container Concepts Slides',   'https://docs.example.com/docker/containers.pdf', 'SLIDE',    3),
+           (s19, 'Docker in 100 Seconds',       'https://www.youtube.com/watch?v=Gjnup-PuquQ',   'VIDEO',    4);
+
+    -- si1: Python for Data Analysis (OFFLINE event)
+    INSERT INTO session_materials (session_id, title, material_url, material_type, sort_order)
+    VALUES (si1, 'pandas Cheatsheet',          'https://docs.example.com/python/pandas-cheat.pdf','DOCUMENT', 1),
+           (si1, 'Workshop Slides',             'https://docs.example.com/python/da-slides.pdf',  'SLIDE',    2),
+           (si1, 'numpy Quickstart',            'https://numpy.org/doc/stable/user/quickstart.html','LINK',   3);
+
+    -- si6: GraphQL Fundamentals (ONLINE event)
+    INSERT INTO session_materials (session_id, title, material_url, material_type, sort_order)
+    VALUES (si6, 'GraphQL Official Docs',       'https://graphql.org/learn/',                     'LINK',     1),
+           (si6, 'Apollo Client Guide',          'https://docs.example.com/graphql/apollo.pdf',   'DOCUMENT', 2),
+           (si6, 'GraphQL in 100 Seconds',       'https://www.youtube.com/watch?v=eIQh02xuVw4',   'VIDEO',    3),
+           (si6, 'Schema Design Slides',         'https://docs.example.com/graphql/schema.pdf',   'SLIDE',    4);
+
+    -- si7: Microservices with Spring Cloud (ONLINE event)
+    INSERT INTO session_materials (session_id, title, material_url, material_type, sort_order)
+    VALUES (si7, 'Spring Cloud Docs',           'https://spring.io/projects/spring-cloud',        'LINK',     1),
+           (si7, 'Microservices Patterns PDF',   'https://docs.example.com/microservices/patterns.pdf','DOCUMENT',2),
+           (si7, 'Circuit Breaker Slides',       'https://docs.example.com/microservices/resilience.pdf','SLIDE',3);
 
 END;
 $$;
