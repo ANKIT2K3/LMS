@@ -473,6 +473,48 @@ GET /api/learner/dashboard
 
 ---
 
+## Attendance APIs  _(QR check-in)_
+
+Learner scans a trainer's QR code (or pastes the token). The QR token is
+HMAC-SHA256 signed, embeds the session id, and expires after 30 seconds —
+a photographed QR is useless. Attendance is recorded once per
+(session, learner) while the session is `ONGOING`, and credits the session's
+`duration_hours` as learning time.
+
+### Scan a QR token
+
+```
+POST /api/learner/attendance/scan          (LEARNER)
+{ "token": "v1.42.1765... .AbCd..." }
+→ 201 { message, data: { sessionId, sessionTitle, trainerName, learnerName,
+      markedAt, attendanceStatus, creditedMinutes, creditedHours } }
+```
+
+Errors: `409` not ONGOING yet · `410` session ended · `403` not enrolled ·
+`409` already recorded (duplicate check-in).
+
+### My attendance history
+
+```
+GET /api/learner/attendance/history        (LEARNER)
+→ { message, data: { learnerName, totalSessions, totalMinutes, totalHours,
+      records: [{ sessionId, sessionTitle, trainerName, trainingDate,
+                 markedAt, attendanceStatus, creditedMinutes }] } }
+```
+
+### Trainer: issue a QR code for a live session
+
+```
+GET /api/trainer/sessions/{sessionId}/attendance-qr   (TRAINER, session owner)
+→ { message, data: { token, qrImageDataUrl, expiresAt, serverTime,
+      validForSeconds } }
+```
+
+The trainer dashboard polls this endpoint while the session is ONGOING so
+learners always have a live code to scan.
+
+---
+
 ## Complete API Surface
 
 | Method | Path | Auth | Description |
@@ -490,6 +532,9 @@ GET /api/learner/dashboard
 | `GET` | `/api/learner/sessions/upcoming` | LEARNER | My upcoming sessions |
 | `GET` | `/api/learner/sessions/completed` | LEARNER | My completed sessions |
 | `GET` | `/api/learner/dashboard` | LEARNER | Dashboard summary |
+| `POST` | `/api/learner/attendance/scan` | LEARNER | Record attendance from a QR token |
+| `GET` | `/api/learner/attendance/history` | LEARNER | My attendance + credited hours |
+| `GET` | `/api/trainer/sessions/{sessionId}/attendance-qr` | TRAINER | Issue a live attendance QR code |
 
 ---
 
