@@ -3,6 +3,7 @@ import axios from "axios";
 import { ChevronDown, MapPin, X } from "lucide-react";
 import { api } from "@/services/api";
 import { fetchEvents, type Event, type TrainingMode } from "@/services/eventService";
+import { useAuth } from "@/features/auth/AuthContext";
 import { EventCard, titleCase } from "./EventCard";
 import "./catalog.css";
 
@@ -180,6 +181,7 @@ function LocationCombobox({ cities, value, onChange }: LocationComboboxProps) {
 
 // ── Page ──────────────────────────────────────────────────────────────
 export function EventCatalogPage() {
+  const { previewReady } = useAuth();
   const [events, setEvents]           = useState<Event[]>([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState<string | null>(null);
@@ -212,6 +214,14 @@ export function EventCatalogPage() {
       })
       .finally(() => setLoading(false));
 
+    return () => controller.abort();
+  }, []);
+
+  // Separate effect for the authenticated enrollment fetch — waits until token is ready
+  useEffect(() => {
+    if (!previewReady) return;
+    const controller = new AbortController();
+
     api
       .get<{ message: string; data: { sessionId: number }[] }>("/learner/events", {
         signal: controller.signal,
@@ -221,7 +231,7 @@ export function EventCatalogPage() {
       })
       .catch((e: unknown) => {
         if (axios.isCancel(e)) return;
-        setEnrolledIds(new Set()); // treat as not enrolled on failure — don't block filter
+        setEnrolledIds(new Set());
         setEnrollmentError(
           axios.isAxiosError(e)
             ? `Failed to load enrollment status (${e.response?.status ?? "network error"})`
@@ -233,7 +243,7 @@ export function EventCatalogPage() {
       });
 
     return () => controller.abort();
-  }, []);
+  }, [previewReady]);
 
   // Cities from offline events only
   const offlineCities = useMemo(
