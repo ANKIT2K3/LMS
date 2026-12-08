@@ -1,11 +1,11 @@
 import axios from 'axios'
-import { Award, Check, CheckCircle2, Clock3, Flame } from 'lucide-react'
+import { Award, Check, CheckCircle2, Clock3, Flame, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/paths'
 import { api } from '@/services/api'
-import { Badge, Card, CardBody, CardHeader } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Modal } from '@/components/ui'
 
 import './dashboard.css'
 
@@ -109,6 +109,116 @@ function progressTone(status: string): 'success' | 'warning' | 'neutral' {
   return 'neutral'
 }
 
+// ── Feedback modal ────────────────────────────────────────────────────
+
+const TAGS = ['Well paced', 'Great examples', 'Hands-on', 'Knowledgeable', 'Wanted more depth', 'Too fast']
+
+interface FeedbackSession {
+  sessionId: number
+  title: string
+  date: string
+  venue: string
+}
+
+function StarRating({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [hover, setHover] = useState(0)
+  return (
+    <div className="fb-stars" role="radiogroup" aria-label="Star rating">
+      {[1, 2, 3, 4, 5].map(n => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} star${n !== 1 ? 's' : ''}`}
+          className={`fb-star${(hover || value) >= n ? ' fb-star--on' : ''}`}
+          onClick={() => onChange(n)}
+          onMouseEnter={() => setHover(n)}
+          onMouseLeave={() => setHover(0)}
+        >
+          <Star size={28} strokeWidth={1.5} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function FeedbackModal({ session, onClose }: { session: FeedbackSession; onClose: () => void }) {
+  const [rating, setRating]       = useState(0)
+  const [selected, setSelected]   = useState<string[]>([])
+  const [comment, setComment]     = useState('')
+  const [submitted, setSubmitted] = useState(false)
+
+  function toggleTag(tag: string) {
+    setSelected(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag])
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    // Feedback submission wired up here when backend endpoint is ready.
+    setSubmitted(true)
+  }
+
+  if (submitted) {
+    return (
+      <Modal open onClose={onClose} title="">
+        <div className="fb-thanks">
+          <span className="fb-thanks__icon"><CheckCircle2 size={40} /></span>
+          <h3>Thanks for your feedback!</h3>
+          <p>Your rating helps us improve future sessions.</p>
+          <Button variant="ghost" onClick={onClose}>Close</Button>
+        </div>
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal open onClose={onClose} title="">
+      <form className="fb-form" onSubmit={handleSubmit}>
+        <p className="fb-eyebrow">Rate this session</p>
+        <h2 className="fb-title">{session.title}</h2>
+        <p className="fb-meta">{session.date}{session.venue ? ` · ${session.venue}` : ''}</p>
+
+        <StarRating value={rating} onChange={setRating} />
+
+        <p className="fb-label">What stood out?</p>
+        <div className="fb-tags" role="group" aria-label="What stood out">
+          {TAGS.map(tag => (
+            <button
+              key={tag}
+              type="button"
+              className={`fb-tag${selected.includes(tag) ? ' fb-tag--on' : ''}`}
+              aria-pressed={selected.includes(tag)}
+              onClick={() => toggleTag(tag)}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+
+        <label className="fb-label" htmlFor="fb-comment">Comments (optional)</label>
+        <textarea
+          id="fb-comment"
+          className="fb-textarea"
+          rows={4}
+          placeholder="What worked, what could be better…"
+          value={comment}
+          onChange={e => setComment(e.target.value)}
+          maxLength={1000}
+        />
+
+        <Button
+          type="submit"
+          disabled={rating === 0}
+          className="fb-submit"
+        >
+          Submit feedback
+        </Button>
+      </form>
+    </Modal>
+  )
+}
+
 // ── Page ──────────────────────────────────────────────────────────────
 
 export function LearnerDashboard() {
@@ -117,7 +227,7 @@ export function LearnerDashboard() {
   const [summary,   setSummary]   = useState<DashboardSummary | null>(null)
   const [history,   setHistory]   = useState<HistorySession[]>([])
   const [cohorts,   setCohorts]   = useState<EnrolledCohort[]>([])
-
+  const [feedbackSession, setFeedbackSession] = useState<FeedbackSession | null>(null)
   useEffect(() => {
     const ctrl = new AbortController()
     const { signal } = ctrl
@@ -280,7 +390,18 @@ export function LearnerDashboard() {
                   </div>
                   <div className="my-trainings__actions">
                     <button type="button" className="my-trainings__btn">Materials</button>
-                    <button type="button" className="my-trainings__btn my-trainings__btn--primary">Feedback</button>
+                    <button
+                      type="button"
+                      className="my-trainings__btn my-trainings__btn--primary"
+                      onClick={() => setFeedbackSession({
+                        sessionId: s.sessionId,
+                        title: s.title,
+                        date: formatDay(s.startAt).day + ' ' + formatDay(s.startAt).month,
+                        venue: isOnline ? 'Online' : s.location?.name ?? s.venue ?? '',
+                      })}
+                    >
+                      Feedback
+                    </button>
                   </div>
                 </article>
               )
@@ -305,7 +426,18 @@ export function LearnerDashboard() {
                 <div className="my-trainings__actions">
                   <button type="button" className="my-trainings__btn">Materials</button>
                   {t.hasCertificate && <button type="button" className="my-trainings__btn">Certificate</button>}
-                  <button type="button" className="my-trainings__btn my-trainings__btn--primary">Feedback</button>
+                  <button
+                    type="button"
+                    className="my-trainings__btn my-trainings__btn--primary"
+                    onClick={() => setFeedbackSession({
+                      sessionId: t.id,
+                      title: t.title,
+                      date: `${t.day} ${t.month}`,
+                      venue: t.venue,
+                    })}
+                  >
+                    Feedback
+                  </button>
                 </div>
               </article>
             ))
@@ -383,6 +515,14 @@ export function LearnerDashboard() {
           ))}
         </CardBody>
       </Card>
+
+      {/* ── Feedback modal ── */}
+      {feedbackSession && (
+        <FeedbackModal
+          session={feedbackSession}
+          onClose={() => setFeedbackSession(null)}
+        />
+      )}
     </div>
   )
 }

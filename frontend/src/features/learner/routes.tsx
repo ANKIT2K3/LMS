@@ -1,9 +1,8 @@
-import { BookOpen, CalendarDays, Layers, LayoutDashboard, ScanLine } from 'lucide-react'
+import { CalendarDays, Layers, LayoutDashboard, ScanLine } from 'lucide-react'
 
 import type { WorkspaceRoute } from '@/app/workspace-routes'
 
 import { LearnerDashboard } from './LearnerDashboard'
-import { MyLearningPage } from './MyLearningPage'
 import { EventCatalogPage } from './EventCatalogPage'
 import { EventDetailPage } from './EventDetailPage'
 import { LearningTrackDetailPage } from './LearningTrackDetailPage'

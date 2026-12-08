@@ -97,3 +97,144 @@
   padding: var(--space-2, 8px) 0;
   margin: 0;
 }
+
+/* ── Feedback modal ───────────────────────────────────────────────────────── */
+
+.fb-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+.fb-eyebrow {
+  margin: 0;
+  font-size: var(--text-meta, 0.75rem);
+  font-weight: var(--weight-bold, 700);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary, var(--mt-muted));
+  text-align: center;
+}
+
+.fb-title {
+  margin: 0;
+  font-size: var(--text-navbar, 1.125rem);
+  font-weight: var(--weight-bold, 700);
+  text-align: center;
+  color: var(--color-text, #1a1a1a);
+}
+
+.fb-meta {
+  margin: 0;
+  font-size: var(--text-meta, 0.75rem);
+  color: var(--color-text-secondary, var(--mt-muted));
+  text-align: center;
+}
+
+/* Stars */
+.fb-stars {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-1, 0.25rem) 0;
+}
+
+.fb-star {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--mt-green, var(--color-primary, #86bc25));
+  transition: transform 100ms ease;
+  display: flex;
+  align-items: center;
+}
+
+.fb-star:hover,
+.fb-star:focus-visible { transform: scale(1.15); outline: none; }
+
+/* unfilled star uses stroke only */
+.fb-star svg { fill: none; stroke: currentColor; }
+/* filled star */
+.fb-star--on svg { fill: currentColor; }
+
+/* Tags */
+.fb-label {
+  margin: 0;
+  font-size: var(--text-control, 0.875rem);
+  font-weight: var(--weight-semibold, 600);
+  color: var(--color-text, #1a1a1a);
+}
+
+.fb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}
+
+.fb-tag {
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border: 1px solid var(--color-border, var(--mt-border));
+  border-radius: var(--radius-pill, 999px);
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #1a1a1a);
+  font-size: var(--text-meta, 0.75rem);
+  font-weight: var(--weight-semibold, 600);
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+
+.fb-tag:hover { border-color: var(--mt-green, var(--color-primary)); }
+
+.fb-tag--on {
+  background: var(--mt-green-soft, var(--color-soft));
+  border-color: var(--mt-green, var(--color-primary));
+  color: var(--mt-green-dark, var(--color-secondary));
+}
+
+/* Comment textarea */
+.fb-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--color-border, var(--mt-border));
+  border-radius: var(--radius-control, 8px);
+  background: var(--color-input, var(--color-surface));
+  color: var(--color-text, #1a1a1a);
+  font-family: inherit;
+  font-size: var(--text-control, 0.875rem);
+  resize: vertical;
+}
+
+.fb-textarea:focus {
+  outline: none;
+  border-color: var(--mt-green, var(--color-primary));
+  box-shadow: 0 0 0 3px var(--mt-green-soft, var(--color-soft));
+}
+
+/* Submit button */
+.fb-submit { width: 100%; }
+
+/* Thank-you state */
+.fb-thanks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-4, 1rem) 0;
+  text-align: center;
+}
+
+.fb-thanks__icon { color: var(--mt-green, var(--color-primary)); }
+
+.fb-thanks h3 {
+  margin: 0;
+  font-size: var(--text-navbar, 1.125rem);
+  font-weight: var(--weight-bold, 700);
+}
+
+.fb-thanks p {
+  margin: 0;
+  color: var(--color-text-secondary, var(--mt-muted));
+  font-size: var(--text-control, 0.875rem);
+}
