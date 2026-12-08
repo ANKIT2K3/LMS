@@ -1,25 +1,31 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
-  Bookmark,
-  BookmarkCheck,
+  BookOpen,
   CalendarDays,
   CheckCircle2,
-  Clock3,
-  PlayCircle,
-  Star,
-  BookOpen,
-  Award,
-  ChevronDown,
+  Download,
+  ExternalLink,
+  Link2,
   MapPin,
-  User,
+  Users,
+  Video,
 } from 'lucide-react'
 import { api } from '@/services/api'
-import './course-detail.css'
+import './event-detail.css'
 
-interface TrainerInfo { id: number; name: string; email: string }
-interface LocationInfo { id: number; name: string; city: string }
+interface TrainerInfo {
+  id: number
+  name: string
+  email: string
+}
+
+interface LocationInfo {
+  id: number
+  name: string
+  city: string
+}
 
 interface EventDetail {
   eventId: number
@@ -41,266 +47,303 @@ type PageState =
   | { status: 'error'; message: string }
   | { status: 'ok'; event: EventDetail }
 
+const MOCK_ATTENDEES = '42 of 60 people'
+
 function decorationLabel(title: string): string {
   const stopWords = new Set(['and', 'the', 'for', 'with', '&', 'to', 'of', 'in', 'a', 'an'])
   const word = title
     .split(/[\s&]+/)
-    .find(w => w.length > 2 && !stopWords.has(w.toLowerCase()))
+    .find(part => part.length > 2 && !stopWords.has(part.toLowerCase()))
   return (word ?? title.split(' ')[0] ?? 'EVENT').toUpperCase()
 }
 
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return dateStr
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
+function formatEventDate(dateStr: string): string {
+  const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return dateStr
+
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
     month: 'short',
-    year: 'numeric',
-  }).format(d)
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
 }
 
-/** Show a single date if start and end fall on the same calendar day. */
-function formatDateRange(startStr: string, endStr: string): string {
-  const start = formatDate(startStr)
-  const end = formatDate(endStr)
-  return start === end ? start : `${start} → ${end}`
+function formatCalendarDate(dateStr: string): string {
+  return new Date(dateStr).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 }
 
-function categoryLabel(mode: string, location: LocationInfo | null) {
-  if (mode === 'ONLINE') return 'ONLINE EVENT'
-  return location ? `${location.city.toUpperCase()} · CLASSROOM` : 'CLASSROOM EVENT'
+function escapeCalendarText(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;')
 }
 
-const progressLabel: Record<string, string> = {
-  NOT_STARTED: 'Not Started',
-  IN_PROGRESS: 'In Progress',
-  COMPLETED: 'Completed',
+function eventSlug(title: string): string {
+  return title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event'
+}
+
+function eventLocation(event: EventDetail): string {
+  if (event.venue) return event.venue
+  if (event.location) return `${event.location.name}, ${event.location.city}`
+  return event.trainingMode === 'ONLINE' ? 'Google Meet' : 'Venue details to be confirmed'
 }
 
 export function EventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const navigate = useNavigate()
   const [state, setState] = useState<PageState>({ status: 'loading' })
-  const [saved, setSaved] = useState(false)
-  const [expanded, setExpanded] = useState(true)
+  const [registered, setRegistered] = useState(false)
+  const [registrationStatusMessage, setRegistrationStatusMessage] = useState<string | null>(null)
   const [enrolling, setEnrolling] = useState(false)
-  const [enrollMessage, setEnrollMessage] = useState<string | null>(null)
+  const [enrollError, setEnrollError] = useState<string | null>(null)
+  const [actionMessage, setActionMessage] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!eventId) return
-    setState({ status: 'loading' })
+    const controller = new AbortController()
+    if (!eventId) {
+      setState({ status: 'error', message: 'Event not found.' })
+      return () => controller.abort()
+    }
 
-    api.get<{ message: string; data: EventDetail }>(`/events/${eventId}`)
+    setState({ status: 'loading' })
+    setRegistered(false)
+    setRegistrationStatusMessage(null)
+    setEnrollError(null)
+    setActionMessage(null)
+
+    api.get<{ message: string; data: EventDetail }>(`/events/${eventId}`, {
+      signal: controller.signal,
+    })
       .then(eventRes => {
-        setState({ status: 'ok', event: eventRes.data.data })
-        // Check enrollment status separately — don't block the page on failure
-        api.get<{ message: string; data: { eventId: number }[] }>('/learner/events')
+        const event = eventRes.data.data
+        if (controller.signal.aborted) return
+        if (String(event.eventId) !== eventId) {
+          setState({ status: 'error', message: 'The requested event could not be found.' })
+          return
+        }
+
+        setState({ status: 'ok', event })
+        void api.get<{ message: string; data: { eventId: number }[] }>('/learner/events', {
+          signal: controller.signal,
+        })
           .then(enrolledRes => {
-            const alreadyEnrolled = enrolledRes.data.data.some(
-              e => String(e.eventId) === eventId
-            )
-            if (alreadyEnrolled) setEnrollMessage('You are already enrolled in this event')
+            if (!controller.signal.aborted) {
+              setRegistered(enrolledRes.data.data.some(item => String(item.eventId) === eventId))
+            }
           })
-          .catch(() => { /* enrollment check failed silently — user can still see the page */ })
+          .catch(() => {
+            if (!controller.signal.aborted) {
+              setRegistrationStatusMessage('Registration status is temporarily unavailable.')
+            }
+          })
       })
-      .catch(() => setState({ status: 'error', message: 'Event not found.' }))
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setState({ status: 'error', message: 'Event not found.' })
+        }
+      })
+
+    return () => controller.abort()
   }, [eventId])
 
   async function handleEnroll() {
-    if (!eventId) return
+    if (!eventId || registered) return
     setEnrolling(true)
-    setEnrollMessage(null)
+    setEnrollError(null)
     try {
-      const res = await api.post<{ message: string }>(`/learner/events/${eventId}/enroll`)
-      setEnrollMessage(res.data.message)
+      await api.post<{ message: string }>(`/learner/events/${eventId}/enroll`)
+      setRegistered(true)
     } catch (err: unknown) {
-      const msg =
+      const message =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Enrollment failed. Please try again.'
-      setEnrollMessage(msg)
+        'Registration failed. Please try again.'
+      setEnrollError(message)
     } finally {
       setEnrolling(false)
     }
   }
 
+  async function copyEventLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setActionMessage('Event link copied.')
+    } catch {
+      setActionMessage('Clipboard access is unavailable. You can copy the link from your address bar.')
+    }
+  }
+
+  function addToCalendar(event: EventDetail) {
+    const description = event.description || `Join ${event.title}`
+    const calendarContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Deloitte//Learner Events//EN',
+      'BEGIN:VEVENT',
+      `UID:${event.eventId}@lms`,
+      `DTSTAMP:${formatCalendarDate(new Date().toISOString())}`,
+      `DTSTART:${formatCalendarDate(event.startAt)}`,
+      `DTEND:${formatCalendarDate(event.endAt)}`,
+      `SUMMARY:${escapeCalendarText(event.title)}`,
+      `DESCRIPTION:${escapeCalendarText(description)}`,
+      `LOCATION:${escapeCalendarText(eventLocation(event))}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n')
+    const file = new Blob([calendarContent], { type: 'text/calendar;charset=utf-8' })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${eventSlug(event.title)}.ics`
+    link.click()
+    URL.revokeObjectURL(url)
+    setActionMessage('Calendar event downloaded.')
+  }
+
   if (state.status === 'loading') {
     return (
-      <main className="course-detail">
-        <p style={{ color: 'var(--color-text-secondary)' }}>Loading event…</p>
+      <main className="event-detail">
+        <p className="event-detail__feedback">Loading event…</p>
       </main>
     )
   }
 
   if (state.status === 'error') {
     return (
-      <main className="course-detail">
-        <button className="course-back" onClick={() => navigate(-1)}>
+      <main className="event-detail">
+        <button className="event-detail__back" onClick={() => navigate(-1)}>
           <ArrowLeft size={17} /> Back to events
         </button>
-        <p style={{ color: 'var(--color-text-secondary)' }}>{state.message}</p>
+        <p className="event-detail__feedback">{state.message}</p>
       </main>
     )
   }
 
   const { event } = state
+  const meetingMethod = event.trainingMode === 'ONLINE'
+    ? event.venue || 'Google Meet'
+    : eventLocation(event)
+  const materials = [
+    { title: `${event.title} — key announcements.pdf`, detail: '3.8 MB', action: 'Get' },
+    { title: `${event.title} session catalog`, detail: `${eventSlug(event.title)}.events.com`, action: 'Open' },
+  ]
 
   return (
-    <main className="course-detail">
-      <button className="course-back" onClick={() => navigate(-1)}>
+    <main className="event-detail">
+      <button className="event-detail__back" onClick={() => navigate(-1)}>
         <ArrowLeft size={17} />
         Back to events
       </button>
 
-      <section className="course-hero">
-        <div className="course-hero__content">
-          <span className="course-category">
-            {categoryLabel(event.trainingMode, event.location)}
-          </span>
-
-          <h1>{event.title}</h1>
-
-          {event.description && (
-            <p className="course-hero__description">{event.description}</p>
-          )}
-
-          <div className="course-meta">
-            <span><CalendarDays size={16} /> {formatDateRange(event.startAt, event.endAt)}</span>
-            <span><Clock3 size={16} /> {event.durationHours} Hours</span>
-            <span><Award size={16} /> {progressLabel[event.progressStatus] ?? event.progressStatus}</span>
-            <span><Star size={16} fill="currentColor" /> 4.9 Rating</span>
+      <section className="event-detail__hero">
+        <div className="event-detail__hero-content">
+          <div className="event-detail__badges">
+            <span>{event.trainingMode === 'ONLINE' ? 'Online' : 'Classroom'}</span>
+            <span>From team inbox</span>
           </div>
-
-          <div className="course-hero__actions">
-            {enrollMessage ? (
-              <button className="course-primary-button" disabled style={{ opacity: 0.85 }}>
-                <CheckCircle2 size={18} />
-                {enrollMessage}
-              </button>
-            ) : (
-              <button
-                className="course-primary-button"
-                onClick={handleEnroll}
-                disabled={enrolling}
-              >
-                <PlayCircle size={18} />
-                {enrolling ? 'Enrolling…' : 'Enroll now'}
-              </button>
-            )}
-
-            <button
-              className="course-save-button"
-              onClick={() => setSaved(p => !p)}
-              type="button"
-            >
-              {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
-              {saved ? 'Saved' : 'Add to My List'}
-            </button>
+          <h1>{event.title}</h1>
+          <div className="event-detail__hero-meta">
+            <span><CalendarDays size={15} /> {formatEventDate(event.startAt)}</span>
+            <span>
+              {event.trainingMode === 'ONLINE' ? <Video size={15} /> : <MapPin size={15} />}
+              {meetingMethod}
+            </span>
+            <span><Users size={15} /> {MOCK_ATTENDEES}</span>
           </div>
         </div>
 
-        <div className="course-hero__decoration" aria-hidden="true">
-          <BookOpen size={112} strokeWidth={1} />
+        <div className="event-detail__logo" aria-hidden="true">
+          <BookOpen size={96} strokeWidth={1.2} />
           <span>{decorationLabel(event.title)}</span>
         </div>
       </section>
 
-      <div className="course-detail__grid">
-        <section className="course-modules" id="event-details">
-          <div className="course-section-heading">
-            <div>
-              <h2>Event Details</h2>
-              <p>Schedule and venue information for this event.</p>
-            </div>
-          </div>
+      <div className="event-detail__grid">
+        <section className="event-detail__about">
+          <h2>About this session</h2>
+          <p className="event-detail__description">
+            {event.description || `Join us for ${event.title}. Event details and resources will be shared here.`}
+          </p>
 
-          <div className="course-module-card">
-            <button
-              className="course-module-card__header"
-              onClick={() => setExpanded(p => !p)}
-              aria-expanded={expanded}
-            >
+          <div className="event-detail__facts">
+            <div className="event-detail__fact">
+              <span className="event-detail__fact-icon"><CalendarDays size={17} /></span>
               <div>
-                <h3>Event Schedule</h3>
+                <span>When</span>
+                <strong>{formatEventDate(event.startAt)}</strong>
               </div>
-              <ChevronDown
-                size={20}
-                className={expanded ? 'course-chevron course-chevron--open' : 'course-chevron'}
-              />
-            </button>
-
-            {expanded && (
-              <div className="course-module-list">
-                <div className="course-module">
-                  <div className="course-module__icon">
-                    {event.status === 'COMPLETED'
-                      ? <CheckCircle2 size={21} />
-                      : <PlayCircle size={21} />}
-                  </div>
-                  <div className="course-module__info">
-                    <h4>{event.title}</h4>
-                    <span>
-                      <Clock3 size={13} />
-                      {' '}{new Date(event.startAt).toLocaleDateString('en-IN', {
-                        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
-                      })}
-                      {event.venue && <> · {event.venue}</>}
-                    </span>
-                  </div>
-                  <span className="course-module__status">
-                    {event.status === 'COMPLETED' ? 'Completed'
-                      : event.status === 'ONGOING' ? 'Ongoing'
-                      : 'Scheduled'}
-                  </span>
-                </div>
+            </div>
+            <div className="event-detail__fact">
+              <span className="event-detail__fact-icon">
+                {event.trainingMode === 'ONLINE' ? <Video size={17} /> : <MapPin size={17} />}
+              </span>
+              <div>
+                <span>{event.trainingMode === 'ONLINE' ? 'Join via' : 'Location'}</span>
+                <strong>{meetingMethod}</strong>
               </div>
-            )}
+            </div>
+            <div className="event-detail__fact">
+              <span className="event-detail__fact-icon"><Users size={17} /></span>
+              <div>
+                <span>Registered</span>
+                <strong>{MOCK_ATTENDEES}</strong>
+              </div>
+            </div>
           </div>
         </section>
 
-        <aside className="course-skills">
-          <h2>Skills You'll Gain</h2>
-          <p>Key skills covered in this event.</p>
+        <aside className="event-detail__sidebar">
+          <section className="event-detail__actions">
+            <button
+              className={registered ? 'event-detail__registered' : 'event-detail__register'}
+              onClick={handleEnroll}
+              disabled={registered || enrolling}
+            >
+              {registered ? "You're registered" : enrolling ? 'Registering…' : 'Register for event'}
+              {registered && <CheckCircle2 size={16} />}
+            </button>
+            {enrollError && <p className="event-detail__error" role="alert">{enrollError}</p>}
+            {registrationStatusMessage && (
+              <p className="event-detail__notice" role="status">{registrationStatusMessage}</p>
+            )}
+            <button className="event-detail__action-button" onClick={() => addToCalendar(event)}>
+              <CalendarDays size={15} /> Add to calendar
+            </button>
+            <button className="event-detail__action-button" onClick={() => void copyEventLink()}>
+              <Link2 size={15} /> Copy join link
+            </button>
+            {actionMessage && <p className="event-detail__notice" role="status">{actionMessage}</p>}
+          </section>
 
-          <div className="course-skills__list">
-            {[
-              'Core concepts & fundamentals',
-              'Hands-on practical application',
-              'Industry-standard practices',
-              'Problem solving techniques',
-              'Team collaboration',
-              'Project delivery',
-            ].map(skill => (
-              <span key={skill}>
-                <CheckCircle2 size={16} />
-                {skill}
-              </span>
-            ))}
-          </div>
-
-          <div className="course-skills__note">
-            <User size={22} />
-            <div>
-              <strong>{event.trainer.name}</strong>
-              <p>{event.trainer.email}</p>
+          <section className="event-detail__materials">
+            <div className="event-detail__panel-heading">
+              <h2>Materials</h2>
+              <span>2 items</span>
             </div>
-          </div>
-
-          {event.location && (
-            <div className="course-skills__note">
-              <MapPin size={22} />
-              <div>
-                <strong>{event.location.name}</strong>
-                <p>{event.location.city}</p>
+            {materials.map((material, index) => (
+              <div className="event-detail__material" key={material.title}>
+                <span className={index === 0 ? 'event-detail__material-icon' : 'event-detail__material-icon event-detail__material-icon--link'}>
+                  {index === 0 ? <Download size={15} /> : <Link2 size={15} />}
+                </span>
+                <div>
+                  <strong>{material.title}</strong>
+                  <span>{material.detail}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`${material.action} ${material.title}`}
+                  onClick={() => setActionMessage('Event materials will be available when resource links are connected.')}
+                >
+                  {material.action === 'Get' ? <Download size={14} /> : <ExternalLink size={14} />}
+                  {material.action}
+                </button>
               </div>
-            </div>
-          )}
+            ))}
+          </section>
 
-          <div className="course-skills__note">
-            <Award size={22} />
-            <div>
-              <strong>{event.durationHours} hours total</strong>
-            </div>
-          </div>
+          <section className="event-detail__source">
+            <h2>Source</h2>
+            <p>This event was pulled from your team inbox and published for the team.</p>
+            <span>Team inbox</span>
+          </section>
         </aside>
       </div>
     </main>
