@@ -316,6 +316,44 @@ POST /api/learner/sessions/{sessionId}/enroll
 | `409` | `"Already enrolled in this session"` |
 | `403` | `"Only learners can perform this action"` |
 
+### Submit session feedback
+
+Submit one rating and required comment for an enrolled session. Cohort enrollment
+also grants access to feedback for each session in that cohort.
+
+```http
+POST /api/learner/sessions/{sessionId}/feedback
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "rating": 5, "comment": "The practical exercises were useful." }
+```
+
+Rating must be from 1 to 5; comment must contain non-whitespace text and be at
+most 1000 characters. A learner can submit feedback once per session.
+
+| Status | Result |
+|---|---|
+| `200` | Feedback submitted successfully |
+| `403` | Learner is not enrolled in the session |
+| `404` | Session not found |
+| `409` | Feedback was already submitted |
+| `400` | Rating or comment is invalid |
+
+### View session feedback
+
+Returns the signed-in learner's own feedback, or `data: null` if they have not
+submitted feedback yet. The learner must be enrolled in the session.
+
+```http
+GET /api/learner/sessions/{sessionId}/feedback
+Authorization: Bearer <token>
+```
+
+```json
+{ "message": "Feedback fetched successfully", "data": { "rating": 5, "comment": "The practical exercises were useful." } }
+```
+
 ---
 
 ### My enrolled cohorts
@@ -527,6 +565,8 @@ learners always have a live code to scan.
 | `GET` | `/api/courses/{courseId}/sessions` | Any | Sessions in a cohort |
 | `POST` | `/api/learner/courses/{courseId}/enroll` | LEARNER | Enroll in cohort + all its sessions |
 | `POST` | `/api/learner/sessions/{sessionId}/enroll` | LEARNER | Enroll in a single session |
+| `POST` | `/api/learner/sessions/{sessionId}/feedback` | LEARNER | Submit one session rating and comment |
+| `GET` | `/api/learner/sessions/{sessionId}/feedback` | LEARNER | View own session feedback |
 | `GET` | `/api/learner/my-courses` | LEARNER | My enrolled cohorts |
 | `GET` | `/api/learner/sessions` | LEARNER | All my enrolled sessions |
 | `GET` | `/api/learner/sessions/upcoming` | LEARNER | My upcoming sessions |

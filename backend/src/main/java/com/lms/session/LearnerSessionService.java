@@ -102,8 +102,12 @@ public class LearnerSessionService {
     /** All past sessions/events (start_at < NOW) across both direct and cohort enrollments. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getSessionHistory(Long learnerId) {
-        return sessions.findSessionHistoryForLearner(learnerId)
-                .stream().map(r -> toDetail(r, List.of())).toList();
+        List<SessionDetailRow> rows = sessions.findSessionHistoryForLearner(learnerId);
+        Map<Long, List<MaterialInfo>> matsBySession = batchLoadMaterials(
+                rows.stream().map(SessionDetailRow::getSession_id).toList());
+        return rows.stream()
+                .map(r -> toDetail(r, matsBySession.getOrDefault(r.getSession_id(), List.of())))
+                .toList();
     }
 
     /** Completed sessions/events across both direct and cohort enrollments. */

@@ -147,6 +147,12 @@
 .ui-modal__header { justify-content: space-between; }
 .ui-modal__header h2 { font-size: var(--text-navbar); }
 .ui-modal__header p { margin-top: var(--space-2); color: var(--color-text-secondary); }
+.ui-modal__close { border: 0; background: transparent; box-shadow: none; }
+.ui-modal .ui-modal__close:hover:not(:disabled) { border: 0; background: var(--color-neutral-soft); }
+.ui-modal--center-title .ui-modal__header { position: relative; justify-content: center; }
+.ui-modal--center-title .ui-modal__header > div { width: 100%; text-align: center; }
+.ui-modal--center-title .ui-modal__header > button { position: absolute; inset: 0 0 auto auto; }
+.ui-modal--center-title .ui-modal__header p { margin-bottom: 0; }
 .ui-modal__footer { justify-content: flex-end; flex-wrap: wrap; }
 
 .ui-progress {
