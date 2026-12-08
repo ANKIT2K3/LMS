@@ -7,6 +7,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
+import com.lms.session.TrainingSession;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,7 +24,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
-/** A course assigned to a learner by a trainer, plus the learner's completion status. */
+/** Exactly one of course (cohort enrollment) or session (event enrollment) is set. */
 @Entity
 @Getter
 @Setter
@@ -35,31 +36,36 @@ public class Enrollment {
     @Setter(AccessLevel.NONE)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "course_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id")
     private Course course;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "session_id")
+    private TrainingSession session;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "learner_id", nullable = false)
     private UserAccount learner;
 
-    @ManyToOne(fetch = FetchType.LAZY)           
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_by")
     private UserAccount assignedBy;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "progress_status", nullable = false, length = 20)
     private ProgressStatus progressStatus;
-
-    @Column(name = "enrolled_at", nullable = false)  
-    private Instant assignedAt;
-
-    @Column(name = "completed_at")
-    private Instant completedAt;
-
+    
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @CreationTimestamp
+    @Column(name = "enrolled_at", nullable = false, updatable = false)
+    private Instant enrolledAt;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
 
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)

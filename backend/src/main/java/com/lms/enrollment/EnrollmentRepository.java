@@ -13,33 +13,62 @@ public interface EnrollmentRepository extends Repository<Enrollment, Long> {
 
     void delete(Enrollment enrollment);
 
-    @EntityGraph(attributePaths = {"course", "learner"})
-    Optional<Enrollment> findByIdAndCourse_Trainer_Id(Long id, Long trainerId);
+    /** An enrollment in one of the trainer's cohorts OR in one of the trainer's events. */
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    @Query("""
+            SELECT e FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE e.id = :id AND (c.trainer.id = :trainerId OR s.trainerId = :trainerId)
+            """)
+    Optional<Enrollment> findOwned(@Param("id") Long id, @Param("trainerId") Long trainerId);
 
-    @EntityGraph(attributePaths = {"course", "learner"})
-    List<Enrollment> findByCourse_Trainer_IdOrderByAssignedAtDescIdDesc(Long trainerId);
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    @Query("""
+            SELECT e FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE c.trainer.id = :trainerId OR s.trainerId = :trainerId
+            ORDER BY e.enrolledAt DESC, e.id DESC
+            """)
+    List<Enrollment> findAllForTrainer(@Param("trainerId") Long trainerId);
 
-    @EntityGraph(attributePaths = {"course", "learner"})
-    List<Enrollment> findByCourse_IdOrderByAssignedAtDescIdDesc(Long courseId);
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    List<Enrollment> findByCourse_IdOrderByEnrolledAtDescIdDesc(Long courseId);
+
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    List<Enrollment> findBySession_IdOrderByEnrolledAtDescIdDesc(Long sessionId);
 
     boolean existsByCourse_IdAndLearner_Id(Long courseId, Long learnerId);
 
-    @Query("""
-        SELECT new com.lms.enrollment.ProgressStatusCount(e.progressStatus, COUNT(e))
-        FROM Enrollment e
-        WHERE e.course.trainer.id = :trainerId
-        GROUP BY e.progressStatus
-        """)
-List<ProgressStatusCount> progressCountsForTrainer(@Param("trainerId") Long trainerId);
+    boolean existsBySession_IdAndLearner_Id(Long sessionId, Long learnerId);
 
-    @Query("SELECT COUNT(DISTINCT e.learner.id) FROM Enrollment e WHERE e.course.trainer.id = :trainerId")
+    long countBySession_Id(Long sessionId);
+
+    @Query("""
+            SELECT new com.lms.enrollment.ProgressStatusCount(e.progressStatus, COUNT(e))
+            FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE c.trainer.id = :trainerId OR s.trainerId = :trainerId
+            GROUP BY e.progressStatus
+            """)
+    List<ProgressStatusCount> progressCountsForTrainer(@Param("trainerId") Long trainerId);
+
+    @Query("""
+            SELECT COUNT(DISTINCT e.learner.id)
+            FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE c.trainer.id = :trainerId OR s.trainerId = :trainerId
+            """)
     long distinctLearnersForTrainer(@Param("trainerId") Long trainerId);
 
     @Query("""
-        SELECT new com.lms.enrollment.CourseProgressCount(e.course.id, e.course.title,e.progressStatus, COUNT(e))
-        FROM Enrollment e
-        WHERE e.course.trainer.id = :trainerId
-        GROUP BY e.course.id, e.course.title, e.progressStatus
-        """)
-List<CourseProgressCount> courseProgressForTrainer(@Param("trainerId") Long trainerId);
+            SELECT new com.lms.enrollment.CourseProgressCount(c.id, c.title, e.progressStatus, COUNT(e))
+            FROM Enrollment e JOIN e.course c
+            WHERE c.trainer.id = :trainerId
+            GROUP BY c.id, c.title, e.progressStatus
+            """)
+    List<CourseProgressCount> courseProgressForTrainer(@Param("trainerId") Long trainerId);
+
+    @Query("""
+            SELECT new com.lms.enrollment.CourseProgressCount(s.id, s.title, e.progressStatus, COUNT(e))
+            FROM Enrollment e JOIN e.session s
+            WHERE s.trainerId = :trainerId
+            GROUP BY s.id, s.title, e.progressStatus
+            """)
+    List<CourseProgressCount> eventProgressForTrainer(@Param("trainerId") Long trainerId);
 }

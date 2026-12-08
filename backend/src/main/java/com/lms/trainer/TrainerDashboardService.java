@@ -18,6 +18,7 @@ import com.lms.enrollment.CourseProgressCount;
 import com.lms.enrollment.EnrollmentRepository;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.session.SessionResponse;
+import com.lms.session.SessionStatus;
 import com.lms.session.TrainingSessionRepository;
 
 @Service
@@ -40,7 +41,7 @@ public class TrainerDashboardService {
                 trainer.getRole().getCode());
     }
 
-    @Transactional(readOnly = true)
+       @Transactional(readOnly = true)
     public DashboardResponse dashboard(UserAccount trainer) {
         Long id = trainer.getId();
 
@@ -50,6 +51,15 @@ public class TrainerDashboardService {
         long published = byStatus.getOrDefault(CourseStatus.PUBLISHED, 0L);
         long archived = byStatus.getOrDefault(CourseStatus.ARCHIVED, 0L);
         var courseSummary = new DashboardResponse.CourseSummary(draft + published + archived, draft, published, archived);
+
+        Map<SessionStatus, Long> ev = new EnumMap<>(SessionStatus.class);
+        sessions.eventStatusCounts(id).forEach(c -> ev.put(c.status(), c.count()));
+        long scheduled = ev.getOrDefault(SessionStatus.SCHEDULED, 0L);
+        long ongoing = ev.getOrDefault(SessionStatus.ONGOING, 0L);
+        long evCompleted = ev.getOrDefault(SessionStatus.COMPLETED, 0L);
+        long cancelled = ev.getOrDefault(SessionStatus.CANCELLED, 0L);
+        var eventSummary = new DashboardResponse.EventSummary(
+                scheduled + ongoing + evCompleted + cancelled, scheduled, ongoing, evCompleted, cancelled);
 
         Map<ProgressStatus, Long> progress = new EnumMap<>(ProgressStatus.class);
         enrollments.progressCountsForTrainer(id).forEach(c -> progress.put(c.status(), c.count()));
@@ -64,8 +74,9 @@ public class TrainerDashboardService {
         var upcoming = sessions.findUpcoming(id, Instant.now(), PageRequest.of(0, UPCOMING_LIMIT)).stream()
                 .map(SessionResponse::from).toList();
 
-        return new DashboardResponse(courseSummary, learnerSummary,
-                courseProgress(enrollments.courseProgressForTrainer(id)), upcoming);
+        return new DashboardResponse(courseSummary, eventSummary, learnerSummary,
+                courseProgress(enrollments.courseProgressForTrainer(id)),
+                courseProgress(enrollments.eventProgressForTrainer(id)), upcoming);
     }
 
     private static List<DashboardResponse.CourseProgress> courseProgress(List<CourseProgressCount> rows) {

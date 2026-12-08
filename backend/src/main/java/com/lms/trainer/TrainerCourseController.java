@@ -1,10 +1,8 @@
 package com.lms.trainer;
 
-import com.lms.course.CourseResponse;
-import com.lms.course.CourseStatus;
-import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,9 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Course management for the signed-in trainer. All endpoints act on the trainer's own courses only. */
+import com.lms.course.CourseResponse;
+import com.lms.course.CourseStatus;
+
+import jakarta.validation.Valid;
+
+/** Required for OFFLINE cohorts, must be empty for ONLINE (enforced in TrainerCourseService). */
 @RestController
-@RequestMapping("/api/trainer/courses")
+@RequestMapping({"/api/trainer/cohorts", "/api/trainer/courses"})
 public class TrainerCourseController {
     private final TrainerCourseService service;
     private final CurrentTrainer currentTrainer;
@@ -58,4 +61,8 @@ public class TrainerCourseController {
                                        Authentication authentication) {
         return service.changeStatus(currentTrainer.require(authentication), id, request.status());
     }
+    @PatchMapping("/{id}/progress")
+    public CourseResponse changeProgress(@PathVariable Long id, @Valid @RequestBody ProgressRequest request,Authentication authentication) {
+        return service.changeProgress(currentTrainer.require(authentication), id, request.status());
+}
 }

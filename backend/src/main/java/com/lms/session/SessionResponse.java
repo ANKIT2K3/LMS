@@ -1,13 +1,23 @@
 package com.lms.session;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
-public record SessionResponse(Long id, Long courseId, String courseTitle, String title, String venue,
-                              Instant startAt, Instant endAt, Integer capacity, String status,
-                              String cancelReason) {
+import com.lms.course.CourseResponse.LocationInfo;
+
+public record SessionResponse(Long id, String type, Long courseId, String courseTitle, String title,
+                              String description, String trainingMode, String venue, LocationInfo location,
+                              Instant startAt, Instant endAt, Integer capacity, BigDecimal durationHours,
+                              String progressStatus, String status, String cancelReason) {
+
     public static SessionResponse from(TrainingSession s) {
-        return new SessionResponse(s.getId(), s.getCourse().getId(), s.getCourse().getTitle(), s.getTitle(),
-                s.getVenue(), s.getStartAt(), s.getEndAt(), s.getCapacity(), s.getStatus().name(),
-                s.getCancelReason());
+        var c = s.getCourse();
+        var l = s.getLocation();
+        var location = l == null ? null : new LocationInfo(l.getId(), l.getName(), l.getAddress(), l.getCityName());
+        return new SessionResponse(s.getId(), c == null ? "EVENT" : "COHORT_SESSION",
+                c == null ? null : c.getId(), c == null ? null : c.getTitle(),
+                s.getTitle(), s.getDescription(), s.getTrainingMode().name(), s.getVenue(), location,
+                s.getStartAt(), s.getEndAt(), s.getCapacity(), s.getDurationHours(),
+                s.getProgressStatus().name(), s.getStatus().name(), s.getCancelReason());
     }
 }

@@ -1,9 +1,7 @@
 package com.lms.trainer;
 
-import com.lms.enrollment.EnrollmentResponse;
-import com.lms.enrollment.ProgressStatus;
-import jakarta.validation.Valid;
 import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,6 +13,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.lms.enrollment.EnrollmentResponse;
+import com.lms.enrollment.ProgressStatus;
+
+import jakarta.validation.Valid;
 
 /** Assign courses to learners and track completion. */
 @RestController
@@ -47,11 +50,12 @@ public class TrainerEnrollmentController {
         return service.forCourse(currentTrainer.require(authentication), courseId);
     }
 
-    @GetMapping("/enrollments")
+   @GetMapping("/enrollments")
     public List<EnrollmentResponse> progress(@RequestParam(required = false) Long courseId,
+                                             @RequestParam(required = false) Long eventId,
                                              @RequestParam(required = false) ProgressStatus status,
                                              Authentication authentication) {
-        return service.progress(currentTrainer.require(authentication), courseId, status);
+        return service.progress(currentTrainer.require(authentication), courseId, eventId, status);
     }
 
     @PatchMapping("/enrollments/{enrollmentId}/progress")
@@ -65,5 +69,15 @@ public class TrainerEnrollmentController {
     public ResponseEntity<Void> unassign(@PathVariable Long enrollmentId, Authentication authentication) {
         service.unassign(currentTrainer.require(authentication), enrollmentId);
         return ResponseEntity.noContent().build();
+    }
+        @PostMapping("/events/{eventId}/enrollments")
+    public AssignmentResult assignToEvent(@PathVariable Long eventId, @Valid @RequestBody AssignRequest request,
+                                          Authentication authentication) {
+        return service.assignToEvent(currentTrainer.require(authentication), eventId, request.learnerIds());
+    }
+
+    @GetMapping("/events/{eventId}/enrollments")
+    public List<EnrollmentResponse> forEvent(@PathVariable Long eventId, Authentication authentication) {
+        return service.forEvent(currentTrainer.require(authentication), eventId);
     }
 }

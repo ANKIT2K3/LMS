@@ -9,31 +9,27 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
-import com.lms.course.CourseContentRepository;
 import com.lms.course.CourseRepository;
 import com.lms.course.CourseResponse;
 import com.lms.course.CourseStatus;
 import com.lms.course.TrainingMode;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.location.LocationRepository;
-import com.lms.session.TrainingSessionRepository;
+import com.lms.course.CourseContentRepository;
 
+/** Cohort (courses table) management. */
 @Service
 public class TrainerCourseService {
     private final CourseRepository courses;
     private final CourseAccess access;
     private final LocationRepository locations;
     private final CourseContentRepository contents;
-    private final TrainingSessionRepository sessions;
 
-    public TrainerCourseService(CourseRepository courses, CourseAccess access,
-                                LocationRepository locations, CourseContentRepository contents,
-                                TrainingSessionRepository sessions) {
+    public TrainerCourseService(CourseRepository courses, CourseAccess access, LocationRepository locations,CourseContentRepository contents) {
         this.courses = courses;
         this.access = access;
         this.locations = locations;
         this.contents = contents;
-        this.sessions = sessions;
     }
 
     @Transactional
@@ -41,10 +37,7 @@ public class TrainerCourseService {
         Course course = Course.create();
         course.setTrainer(trainer);
         apply(course, request);
-        CourseStatus status = request.status() == null ? CourseStatus.DRAFT : request.status();
-        course.setStatus(status);
-        //course.setStatus(lookups.get(LookupService.COURSE_STATUS, status.name()));
-        //course.setProgressStatus(lookups.get(LookupService.PROGRESS_STATUS, "NOT_STARTED"));
+        course.setStatus(request.status() == null ? CourseStatus.DRAFT : request.status());
         course.setProgressStatus(ProgressStatus.NOT_STARTED);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
@@ -66,19 +59,23 @@ public class TrainerCourseService {
     public CourseResponse update(UserAccount trainer, Long courseId, CourseRequest request) {
         Course course = access.requireEditable(trainer, courseId);
         boolean modeChanged = request.trainingMode() != course.getTrainingMode();
-        if (modeChanged && (contents.countByCourse_Id(courseId) > 0 || sessions.countByCourse_Id(courseId) > 0)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Remove the course's recorded content and sessions before changing its training mode");
-        }
+        if (modeChanged && contents.countByCourse_Id(courseId) > 0) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT,"Remove the cohort's recorded content before changing its training mode");
+}
         apply(course, request);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
-    /** Publish (learners can see it), move back to draft, or archive. */
     @Transactional
     public CourseResponse changeStatus(UserAccount trainer, Long courseId, CourseStatus status) {
         Course course = access.requireOwned(trainer, courseId);
         course.setStatus(status);
+        return CourseResponse.from(courses.saveAndFlush(course));
+    }
+    @Transactional
+    public CourseResponse changeProgress(UserAccount trainer, Long courseId, ProgressStatus status) {
+        Course course = access.requireEditable(trainer, courseId);
+        course.setProgressStatus(status);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
@@ -88,13 +85,13 @@ public class TrainerCourseService {
         }
         if (r.trainingMode() == TrainingMode.OFFLINE) {
             if (r.locationId() == null) {
-                throw badRequest("Offline courses require a locationId");
+                throw badRequest("Offline cohorts require a locationId");
             }
             course.setLocation(locations.findByIdAndActiveTrue(r.locationId())
                     .orElseThrow(() -> badRequest("Unknown or inactive locationId " + r.locationId())));
         } else {
             if (r.locationId() != null) {
-                throw badRequest("Online courses cannot have a locationId");
+                throw badRequest("Online cohorts cannot have a locationId");
             }
             course.setLocation(null);
         }

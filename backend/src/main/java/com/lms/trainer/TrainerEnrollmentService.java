@@ -1,11 +1,12 @@
 package com.lms.trainer;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.PageRequest;
@@ -22,8 +23,11 @@ import com.lms.enrollment.Enrollment;
 import com.lms.enrollment.EnrollmentRepository;
 import com.lms.enrollment.EnrollmentResponse;
 import com.lms.enrollment.ProgressStatus;
+import com.lms.session.SessionStatus;
+import com.lms.session.TrainingSession;
+import com.lms.session.TrainingSessionRepository;
 
-/** Assigning courses to learners and tracking their completion status. */
+/** Assigning learners to cohorts and events, and tracking per-learner progress. */
 @Service
 public class TrainerEnrollmentService {
     private static final int LEARNER_SEARCH_LIMIT = 50;
@@ -31,12 +35,14 @@ public class TrainerEnrollmentService {
     private final EnrollmentRepository enrollments;
     private final LearnerDirectoryRepository learners;
     private final CourseAccess access;
+    private final TrainingSessionRepository sessions;
 
     public TrainerEnrollmentService(EnrollmentRepository enrollments, LearnerDirectoryRepository learners,
-                                    CourseAccess access) {
+                                    CourseAccess access, TrainingSessionRepository sessions) {
         this.enrollments = enrollments;
         this.learners = learners;
         this.access = access;
+        this.sessions = sessions;
     }
 
     @Transactional(readOnly = true)
@@ -45,50 +51,58 @@ public class TrainerEnrollmentService {
                 .stream().map(u -> new LearnerResponse(u.getId(), u.getFullName(), u.getEmail())).toList();
     }
 
+    // ---------- cohort ----------
+
     @Transactional
     public AssignmentResult assign(UserAccount trainer, Long courseId, List<Long> learnerIds) {
         Course course = access.requireOwned(trainer, courseId);
         if (course.getStatus() != CourseStatus.PUBLISHED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Only published courses can be assigned to learners");
+                    "Only published cohorts can be assigned to learners");
         }
-        var ids = new LinkedHashSet<>(learnerIds);
-        Map<Long, UserAccount> found = learners.findActiveLearnersByIds(ids).stream()
-                .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
-
-        List<EnrollmentResponse> assigned = new ArrayList<>();
-        List<AssignmentResult.Skipped> skipped = new ArrayList<>();
-        for (Long id : ids) {
-            UserAccount learner = found.get(id);
-            if (learner == null) {
-                skipped.add(new AssignmentResult.Skipped(id, "Not an active learner"));
-            } else if (enrollments.existsByCourse_IdAndLearner_Id(courseId, id)) {
-                skipped.add(new AssignmentResult.Skipped(id, "Already assigned to this course"));
-            } else {
-                Enrollment e = Enrollment.create();
-                e.setCourse(course);
-                e.setLearner(learner);
-                e.setAssignedBy(trainer);
-                e.setProgressStatus(ProgressStatus.NOT_STARTED);
-                e.setAssignedAt(Instant.now());
-                assigned.add(EnrollmentResponse.from(enrollments.saveAndFlush(e)));
-            }
-        }
-        return new AssignmentResult(assigned, skipped);
+        return enroll(trainer, learnerIds,
+                id -> enrollments.existsByCourse_IdAndLearner_Id(courseId, id),
+                e -> e.setCourse(course), Long.MAX_VALUE);
     }
 
     @Transactional(readOnly = true)
     public List<EnrollmentResponse> forCourse(UserAccount trainer, Long courseId) {
         access.requireOwned(trainer, courseId);
-        return enrollments.findByCourse_IdOrderByAssignedAtDescIdDesc(courseId).stream()
+        return enrollments.findByCourse_IdOrderByEnrolledAtDescIdDesc(courseId).stream()
                 .map(EnrollmentResponse::from).toList();
     }
 
-    /** Learner progress across all of the trainer's courses, optionally narrowed by course and/or status. */
+    // ---------- event ----------
+
+    @Transactional
+    public AssignmentResult assignToEvent(UserAccount trainer, Long eventId, List<Long> learnerIds) {
+        TrainingSession event = requireEvent(trainer, eventId);
+        if (event.getStatus() != SessionStatus.SCHEDULED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled events can be assigned to learners");
+        }
+        long seats = event.getCapacity() == null ? Long.MAX_VALUE
+                : Math.max(0, event.getCapacity() - enrollments.countBySession_Id(eventId));
+        return enroll(trainer, learnerIds,
+                id -> enrollments.existsBySession_IdAndLearner_Id(eventId, id),
+                e -> e.setSession(event), seats);
+    }
+
     @Transactional(readOnly = true)
-    public List<EnrollmentResponse> progress(UserAccount trainer, Long courseId, ProgressStatus status) {
-        return enrollments.findByCourse_Trainer_IdOrderByAssignedAtDescIdDesc(trainer.getId()).stream()
-                .filter(e -> courseId == null || e.getCourse().getId().equals(courseId))
+    public List<EnrollmentResponse> forEvent(UserAccount trainer, Long eventId) {
+        requireEvent(trainer, eventId);
+        return enrollments.findBySession_IdOrderByEnrolledAtDescIdDesc(eventId).stream()
+                .map(EnrollmentResponse::from).toList();
+    }
+
+    // ---------- progress ----------
+
+    /** Learner progress across the trainer's cohorts and events, optionally narrowed. */
+    @Transactional(readOnly = true)
+    public List<EnrollmentResponse> progress(UserAccount trainer, Long courseId, Long eventId,
+                                             ProgressStatus status) {
+        return enrollments.findAllForTrainer(trainer.getId()).stream()
+                .filter(e -> courseId == null || (e.getCourse() != null && e.getCourse().getId().equals(courseId)))
+                .filter(e -> eventId == null || (e.getSession() != null && e.getSession().getId().equals(eventId)))
                 .filter(e -> status == null || e.getProgressStatus() == status)
                 .map(EnrollmentResponse::from).toList();
     }
@@ -99,7 +113,7 @@ public class TrainerEnrollmentService {
         e.setProgressStatus(status);
         if (status == ProgressStatus.COMPLETED) {
             if (e.getCompletedAt() == null) {
-                e.setCompletedAt(Instant.now());
+                e.setCompletedAt(java.time.Instant.now());
             }
         } else {
             e.setCompletedAt(null);
@@ -118,8 +132,44 @@ public class TrainerEnrollmentService {
         enrollments.delete(e);
     }
 
+    // ---------- helpers ----------
+
+    private AssignmentResult enroll(UserAccount trainer, List<Long> learnerIds, Predicate<Long> alreadyEnrolled,
+                                    Consumer<Enrollment> target, long seatsLeft) {
+        var ids = new LinkedHashSet<>(learnerIds);
+        Map<Long, UserAccount> found = learners.findActiveLearnersByIds(ids).stream()
+                .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
+
+        List<EnrollmentResponse> assigned = new ArrayList<>();
+        List<AssignmentResult.Skipped> skipped = new ArrayList<>();
+        for (Long id : ids) {
+            UserAccount learner = found.get(id);
+            if (learner == null) {
+                skipped.add(new AssignmentResult.Skipped(id, "Not an active learner"));
+            } else if (alreadyEnrolled.test(id)) {
+                skipped.add(new AssignmentResult.Skipped(id, "Already enrolled"));
+            } else if (seatsLeft <= 0) {
+                skipped.add(new AssignmentResult.Skipped(id, "No seats left"));
+            } else {
+                Enrollment e = Enrollment.create();
+                target.accept(e);
+                e.setLearner(learner);
+                e.setAssignedBy(trainer);
+                e.setProgressStatus(ProgressStatus.NOT_STARTED);
+                assigned.add(EnrollmentResponse.from(enrollments.saveAndFlush(e)));
+                seatsLeft--;
+            }
+        }
+        return new AssignmentResult(assigned, skipped);
+    }
+
+    private TrainingSession requireEvent(UserAccount trainer, Long eventId) {
+        return sessions.findByIdAndTrainerIdAndCourseIsNull(eventId, trainer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+    }
+
     private Enrollment find(UserAccount trainer, Long enrollmentId) {
-        return enrollments.findByIdAndCourse_Trainer_Id(enrollmentId, trainer.getId())
+        return enrollments.findOwned(enrollmentId, trainer.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enrollment not found"));
     }
 }

@@ -1,11 +1,15 @@
 package com.lms.session;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import com.lms.course.Course;
+import com.lms.course.TrainingMode;
+import com.lms.enrollment.ProgressStatus;
+import com.lms.location.Location;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +26,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
-/** An offline class: a dated, timed, venue-based session of an OFFLINE course. */
+/**
+ * A session. With a course it is a cohort session; with course == null it is a standalone EVENT.
+ */
 @Entity
 @Getter
 @Setter
@@ -34,15 +40,27 @@ public class TrainingSession {
     @Setter(AccessLevel.NONE)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "course_id", nullable = false)
+    /** NULL = standalone event. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id")
     private Course course;
 
     @Column(name = "trainer_id", nullable = false)
     private Long trainerId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    private Location location;
+
     @Column(nullable = false, length = 200)
     private String title;
+
+    @Column
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "training_mode", nullable = false, length = 20)
+    private TrainingMode trainingMode;
 
     @Column(length = 150)
     private String venue;
@@ -55,6 +73,13 @@ public class TrainingSession {
 
     @Column
     private Integer capacity;
+
+    @Column(name = "duration_hours", precision = 6, scale = 2)
+    private BigDecimal durationHours;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "progress_status", nullable = false, length = 20)
+    private ProgressStatus progressStatus;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -78,8 +103,12 @@ public class TrainingSession {
         return new TrainingSession();
     }
 
-    /** Keeps existing callers (TrainerSessionService) working; does not load the course. */
+    /** Null for events. Does not initialise the lazy course. */
     public Long getCourseId() {
-        return course.getId();
+        return course == null ? null : course.getId();
+    }
+
+    public boolean isEvent() {
+        return course == null;
     }
 }

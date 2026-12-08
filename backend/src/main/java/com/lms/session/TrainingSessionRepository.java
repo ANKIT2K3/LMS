@@ -15,16 +15,32 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
 
     TrainingSession saveAndFlush(TrainingSession session);
 
-    @EntityGraph(attributePaths = {"course"})
+    @EntityGraph(attributePaths = {"course", "location"})
     Optional<TrainingSession> findByIdAndTrainerId(Long id, Long trainerId);
 
-    @EntityGraph(attributePaths = {"course"})
+    @EntityGraph(attributePaths = {"course", "location"})
     List<TrainingSession> findDetailedByTrainerIdOrderByStartAtAscIdAsc(Long trainerId);
 
-    @EntityGraph(attributePaths = {"course"})
+    @EntityGraph(attributePaths = {"course", "location"})
     List<TrainingSession> findByCourse_IdOrderByStartAtAscIdAsc(Long courseId);
 
-    @EntityGraph(attributePaths = {"course"})
+    // ----- events (course_id IS NULL) -----
+
+    @EntityGraph(attributePaths = {"location"})
+    List<TrainingSession> findByCourseIsNullAndTrainerIdOrderByStartAtAscIdAsc(Long trainerId);
+
+    @EntityGraph(attributePaths = {"location"})
+    Optional<TrainingSession> findByIdAndTrainerIdAndCourseIsNull(Long id, Long trainerId);
+
+    @Query("""
+            SELECT new com.lms.session.SessionStatusCount(s.status, COUNT(s))
+            FROM TrainingSession s WHERE s.course IS NULL AND s.trainerId = :trainerId GROUP BY s.status
+            """)
+    List<SessionStatusCount> eventStatusCounts(@Param("trainerId") Long trainerId);
+
+    // ----- schedule -----
+
+    @EntityGraph(attributePaths = {"course", "location"})
     @Query("""
             SELECT s FROM TrainingSession s
             WHERE s.trainerId = :trainerId AND s.startAt >= :from AND s.status = com.lms.session.SessionStatus.SCHEDULED
@@ -33,7 +49,6 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     List<TrainingSession> findUpcoming(@Param("trainerId") Long trainerId, @Param("from") Instant from,
                                        Pageable pageable);
 
-    /** Scheduled sessions of this trainer that overlap [start, end), ignoring the session with excludeId. */
     @Query("""
             SELECT COUNT(s) FROM TrainingSession s
             WHERE s.trainerId = :trainerId AND s.status = com.lms.session.SessionStatus.SCHEDULED

@@ -1,8 +1,7 @@
 package com.lms.trainer;
 
-import com.lms.session.SessionResponse;
-import jakarta.validation.Valid;
 import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -14,6 +13,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.lms.session.SessionResponse;
+
+import jakarta.validation.Valid;
 
 /** Offline classes: venue, date and time chosen by the trainer. */
 @RestController
@@ -61,5 +64,19 @@ public class TrainerSessionController {
     @PostMapping("/sessions/{sessionId}/complete")
     public SessionResponse complete(@PathVariable Long sessionId, Authentication authentication) {
         return service.complete(currentTrainer.require(authentication), sessionId);
+    }
+        /** Events assigned to this trainer (standalone sessions; trainers cannot create them). */
+    @GetMapping("/events")
+    public List<SessionResponse> events(Authentication authentication) {
+        return service.events(currentTrainer.require(authentication));
+    }
+
+    @GetMapping("/events/{eventId}")
+    public SessionResponse event(@PathVariable Long eventId, Authentication authentication) {
+        return service.event(currentTrainer.require(authentication), eventId);
+    }
+    @PostMapping("/sessions/{sessionId}/start")
+    public SessionResponse start(@PathVariable Long sessionId, Authentication authentication) {
+     return service.start(currentTrainer.require(authentication), sessionId);
     }
 }
