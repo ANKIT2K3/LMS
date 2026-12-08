@@ -187,7 +187,7 @@ export function EventCatalogPage() {
   const [city, setCity]               = useState<string>("all");
   const [search, setSearch]           = useState("");
   const [enrolled, setEnrolled]       = useState<EnrolledFilter>("all");
-  const [enrolledIds, setEnrolledIds] = useState<Set<number> | null>(null);
+  const [enrolledIds, setEnrolledIds] = useState<Set<number>>(new Set());
   const [enrollmentLoading, setEnrollmentLoading] = useState(true);
   const [enrollmentError, setEnrollmentError]     = useState<string | null>(null);
 
@@ -213,14 +213,15 @@ export function EventCatalogPage() {
       .finally(() => setLoading(false));
 
     api
-      .get<{ message: string; data: { eventId: number }[] }>("/learner/events", {
+      .get<{ message: string; data: { sessionId: number }[] }>("/learner/events", {
         signal: controller.signal,
       })
       .then((res) => {
-        setEnrolledIds(new Set(res.data.data.map((e) => e.eventId)));
+        setEnrolledIds(new Set(res.data.data.map((e) => e.sessionId)));
       })
       .catch((e: unknown) => {
         if (axios.isCancel(e)) return;
+        setEnrolledIds(new Set()); // treat as not enrolled on failure — don't block filter
         setEnrollmentError(
           axios.isAxiosError(e)
             ? `Failed to load enrollment status (${e.response?.status ?? "network error"})`
@@ -257,8 +258,7 @@ export function EventCatalogPage() {
       // Search
       if (q && !`${e.title} ${e.description}`.toLowerCase().includes(q)) return false;
       // Enrollment filter
-      if (enrolled !== "all" && enrolledIds === null) return false;
-      const isEnrolled = enrolledIds?.has(e.eventId) ?? false;
+      const isEnrolled = enrolledIds.has(e.eventId);
       if (enrolled === "enrolled"     && !isEnrolled) return false;
       if (enrolled === "not-enrolled" &&  isEnrolled) return false;
       return true;
@@ -325,11 +325,8 @@ export function EventCatalogPage() {
       {error && <p className="catalog__empty catalog__empty--error">{error}</p>}
       {enrollmentError && (
         <p className="catalog__empty catalog__empty--error">
-          {enrollmentError}. Enrolled filter is unavailable.
+          {enrollmentError}. Enrolled filter may be inaccurate.
         </p>
-      )}
-      {enrolled !== "all" && enrollmentLoading && (
-        <p className="catalog__empty">Loading enrollment status…</p>
       )}
       {!loading && !error && filtered.length === 0 && (
         <p className="catalog__empty">No events match your filters.</p>

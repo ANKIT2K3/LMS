@@ -27,6 +27,14 @@ interface LocationInfo {
   city: string
 }
 
+interface MaterialInfo {
+  id: number
+  title: string
+  materialUrl: string
+  materialType: 'DOCUMENT' | 'SLIDE' | 'VIDEO' | 'LINK'
+  sortOrder: number
+}
+
 interface EventDetail {
   eventId: number
   title: string
@@ -35,11 +43,14 @@ interface EventDetail {
   startAt: string
   endAt: string
   durationHours: number
+  capacity: number | null
   status: string
   progressStatus: string
   trainer: TrainerInfo
   location: LocationInfo | null
   venue: string | null
+  meetingUrl: string | null
+  materials: MaterialInfo[]
 }
 
 type PageState =
@@ -47,7 +58,12 @@ type PageState =
   | { status: 'error'; message: string }
   | { status: 'ok'; event: EventDetail }
 
-const MOCK_ATTENDEES = '42 of 60 people'
+const MATERIAL_ICON = {
+  DOCUMENT: <Download size={15} />,
+  SLIDE:    <Download size={15} />,
+  VIDEO:    <Video size={15} />,
+  LINK:     <Link2 size={15} />,
+} as const
 
 function decorationLabel(title: string): string {
   const stopWords = new Set(['and', 'the', 'for', 'with', '&', 'to', 'of', 'in', 'a', 'an'])
@@ -122,12 +138,12 @@ export function EventDetailPage() {
         }
 
         setState({ status: 'ok', event })
-        void api.get<{ message: string; data: { eventId: number }[] }>('/learner/events', {
+        void api.get<{ message: string; data: { sessionId: number }[] }>('/learner/events', {
           signal: controller.signal,
         })
           .then(enrolledRes => {
             if (!controller.signal.aborted) {
-              setRegistered(enrolledRes.data.data.some(item => String(item.eventId) === eventId))
+              setRegistered(enrolledRes.data.data.some(item => String(item.sessionId) === eventId))
             }
           })
           .catch(() => {
@@ -159,15 +175,6 @@ export function EventDetailPage() {
       setEnrollError(message)
     } finally {
       setEnrolling(false)
-    }
-  }
-
-  async function copyEventLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href)
-      setActionMessage('Event link copied.')
-    } catch {
-      setActionMessage('Clipboard access is unavailable. You can copy the link from your address bar.')
     }
   }
 
@@ -218,13 +225,6 @@ export function EventDetailPage() {
   }
 
   const { event } = state
-  const meetingMethod = event.trainingMode === 'ONLINE'
-    ? event.venue || 'Google Meet'
-    : eventLocation(event)
-  const materials = [
-    { title: `${event.title} — key announcements.pdf`, detail: '3.8 MB', action: 'Get' },
-    { title: `${event.title} session catalog`, detail: `${eventSlug(event.title)}.events.com`, action: 'Open' },
-  ]
 
   return (
     <main className="event-detail">
@@ -244,9 +244,11 @@ export function EventDetailPage() {
             <span><CalendarDays size={15} /> {formatEventDate(event.startAt)}</span>
             <span>
               {event.trainingMode === 'ONLINE' ? <Video size={15} /> : <MapPin size={15} />}
-              {meetingMethod}
+              {event.trainingMode === 'ONLINE'
+                ? (event.meetingUrl ? 'Online event' : 'Online — link to be shared')
+                : eventLocation(event)}
             </span>
-            <span><Users size={15} /> {MOCK_ATTENDEES}</span>
+            {event.capacity && <span><Users size={15} /> {event.capacity} seats</span>}
           </div>
         </div>
 
@@ -277,14 +279,18 @@ export function EventDetailPage() {
               </span>
               <div>
                 <span>{event.trainingMode === 'ONLINE' ? 'Join via' : 'Location'}</span>
-                <strong>{meetingMethod}</strong>
+                <strong>
+                  {event.trainingMode === 'ONLINE'
+                    ? (event.meetingUrl ? 'Online meeting link' : 'Link to be shared')
+                    : eventLocation(event)}
+                </strong>
               </div>
             </div>
             <div className="event-detail__fact">
               <span className="event-detail__fact-icon"><Users size={17} /></span>
               <div>
-                <span>Registered</span>
-                <strong>{MOCK_ATTENDEES}</strong>
+                <span>Capacity</span>
+                <strong>{event.capacity ? `${event.capacity} seats` : 'Open'}</strong>
               </div>
             </div>
           </div>
@@ -307,34 +313,53 @@ export function EventDetailPage() {
             <button className="event-detail__action-button" onClick={() => addToCalendar(event)}>
               <CalendarDays size={15} /> Add to calendar
             </button>
-            <button className="event-detail__action-button" onClick={() => void copyEventLink()}>
-              <Link2 size={15} /> Copy join link
-            </button>
+            {event.trainingMode === 'ONLINE' && event.meetingUrl && (
+              <button
+                className="event-detail__action-button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(event.meetingUrl!)
+                    setActionMessage('Join link copied.')
+                  } catch {
+                    setActionMessage('Could not copy. Link: ' + event.meetingUrl)
+                  }
+                }}
+              >
+                <Link2 size={15} /> Copy join link
+              </button>
+            )}
             {actionMessage && <p className="event-detail__notice" role="status">{actionMessage}</p>}
           </section>
 
           <section className="event-detail__materials">
             <div className="event-detail__panel-heading">
               <h2>Materials</h2>
-              <span>2 items</span>
+              <span>{event.materials.length} item{event.materials.length !== 1 ? 's' : ''}</span>
             </div>
-            {materials.map((material, index) => (
-              <div className="event-detail__material" key={material.title}>
-                <span className={index === 0 ? 'event-detail__material-icon' : 'event-detail__material-icon event-detail__material-icon--link'}>
-                  {index === 0 ? <Download size={15} /> : <Link2 size={15} />}
+            {event.materials.length === 0 && (
+              <p style={{ color: 'var(--color-muted)', fontSize: 'var(--text-control)' }}>
+                No materials available yet.
+              </p>
+            )}
+            {event.materials.map(material => (
+              <div className="event-detail__material" key={material.id}>
+                <span className={`event-detail__material-icon${material.materialType === 'LINK' ? ' event-detail__material-icon--link' : ''}`}>
+                  {MATERIAL_ICON[material.materialType]}
                 </span>
                 <div>
                   <strong>{material.title}</strong>
-                  <span>{material.detail}</span>
+                  <span>{material.materialType}</span>
                 </div>
-                <button
-                  type="button"
-                  aria-label={`${material.action} ${material.title}`}
-                  onClick={() => setActionMessage('Event materials will be available when resource links are connected.')}
+                <a
+                  href={material.materialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 8px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-control)', background: 'var(--color-surface)', fontSize: 'var(--text-control)', fontWeight: 'var(--weight-semibold)', textDecoration: 'none', color: 'var(--color-text)' }}
                 >
-                  {material.action === 'Get' ? <Download size={14} /> : <ExternalLink size={14} />}
-                  {material.action}
-                </button>
+                  {material.materialType === 'LINK' || material.materialType === 'VIDEO'
+                    ? <><ExternalLink size={14} /> Open</>
+                    : <><Download size={14} /> Get</>}
+                </a>
               </div>
             ))}
           </section>
