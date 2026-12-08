@@ -18,6 +18,7 @@ public interface SessionDetailRow {
     String  getSession_title();
     String  getSession_description();
     String  getVenue();
+    String  getMeeting_url();
     Instant getStart_at();
     Instant getEnd_at();
     Integer getCapacity();

@@ -41,6 +41,10 @@ public class TrainingSession {
     @Column(length = 150)
     private String venue;
 
+    /** Nullable — only set for ONLINE sessions. */
+    @Column(name = "meeting_url", length = 500)
+    private String meetingUrl;
+
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
 
