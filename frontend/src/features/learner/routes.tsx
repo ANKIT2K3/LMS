@@ -1,4 +1,4 @@
-import { BookOpen, Layers, LayoutDashboard } from 'lucide-react'
+import { BookOpen, CalendarDays, Layers, LayoutDashboard } from 'lucide-react'
 
 import type { WorkspaceRoute } from '@/app/workspace-routes'
 
@@ -6,15 +6,29 @@ import { LearnerDashboard } from './LearnerDashboard'
 import { MyLearningPage } from './MyLearningPage'
 import { EventCatalogPage } from './EventCatalogPage'
 import { EventDetailPage } from './EventDetailPage'
+import { LearningTrackDetailPage } from './LearningTrackDetailPage'
+import { LearningTracksPage } from './LearningTracksPage'
 
 export const learnerRoutes: WorkspaceRoute[] = [
   {
     index: true,
     Component: EventCatalogPage,
     handle: {
-      label: 'Event catalog',
+      label: 'Events',
+      icon: CalendarDays,
+    },
+  },
+  {
+    path: 'tracks',
+    Component: LearningTracksPage,
+    handle: {
+      label: 'Tracks',
       icon: Layers,
     },
+  },
+  {
+    path: 'tracks/:trackId',
+    Component: LearningTrackDetailPage,
   },
   {
     path: 'my-trainings',
