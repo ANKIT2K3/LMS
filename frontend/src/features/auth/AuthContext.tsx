@@ -40,7 +40,7 @@ function readStoredSession(): AuthSession | null {
 
 // Dev credentials keyed by role
 const DEV_CREDENTIALS: Partial<Record<Role, { email: string; password: string; role: string }>> = {
-  learner: { email: 'rahul@example.com', password: 'rahul@example.com', role: 'LEARNER' },
+  learner: { email: 'sohel@example.com', password: 'sohel@example.com', role: 'LEARNER' },
   trainer: { email: 'ananya@example.com', password: 'ananya@example.com', role: 'TRAINER' },
 }
 

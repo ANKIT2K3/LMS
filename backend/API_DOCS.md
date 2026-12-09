@@ -126,7 +126,7 @@ POST /api/auth/login     Auth: none
 
 **Request body**
 ```json
-{ "email": "rahul@example.com", "password": "rahul@example.com" }
+{ "email": "sohel@example.com", "password": "sohel@example.com" }
 ```
 
 **Response `200`**
@@ -134,8 +134,8 @@ POST /api/auth/login     Auth: none
 {
   "message": "Login successful",
   "data": {
-    "email": "rahul@example.com",
-    "fullName": "Rahul Das",
+    "email": "sohel@example.com",
+    "fullName": "Sohel Datta",
     "role": "LEARNER",
     "token": "eyJhbGci..."
   }
@@ -255,7 +255,7 @@ Returns all sessions belonging to a cohort, ordered by start time.
 
 ## Learner APIs  _(auth: LEARNER role)_
 
-Dev credentials: `rahul@example.com` / `rahul@example.com`
+Dev credentials: `sohel@example.com` / `sohel@example.com`
 
 ---
 
@@ -582,7 +582,7 @@ learners always have a live code to scan.
 
 | Role | Email | Password |
 |------|-------|----------|
-| LEARNER | rahul@example.com | rahul@example.com |
+| LEARNER | sohel@example.com | sohel@example.com |
 | LEARNER | sneha@example.com | sneha@example.com |
 | LEARNER | amit@example.com | amit@example.com |
 | LEARNER | pooja@example.com | pooja@example.com |

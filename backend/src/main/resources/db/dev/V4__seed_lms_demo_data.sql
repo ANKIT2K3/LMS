@@ -111,7 +111,7 @@ BEGIN
     -- LEARNERS
     -- =========================================================================
     INSERT INTO users (role_id, location_id, employee_code, full_name, email)
-    VALUES (learner_role_id, kolkata_id,   'EMP-101', 'Rahul Das',    'rahul@example.com')
+    VALUES (learner_role_id, kolkata_id,   'EMP-101', 'Sohel Datta',    'sohel@example.com')
     RETURNING user_id INTO l1;
 
     INSERT INTO users (role_id, location_id, employee_code, full_name, email)

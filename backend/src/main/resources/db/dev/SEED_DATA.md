@@ -29,7 +29,7 @@ All data inserted by `V4__seed_lms_demo_data.sql` when running in the `dev` prof
 
 | Code | Name | Email | Location |
 |---|---|---|---|
-| EMP-101 | Rahul Das | rahul@example.com | Kolkata |
+| EMP-101 | Sohel Datta | sohel@example.com | Kolkata |
 | EMP-102 | Sneha Patil | sneha@example.com | Mumbai |
 | EMP-103 | Amit Verma | amit@example.com | Delhi |
 | EMP-104 | Pooja Ghosh | pooja@example.com | Kolkata |
@@ -37,7 +37,7 @@ All data inserted by `V4__seed_lms_demo_data.sql` when running in the `dev` prof
 | EMP-106 | Divya Nair | divya@example.com | Delhi |
 
 > **Auth (Basic Auth for testing):** username = email, password = email  
-> e.g. username `rahul@example.com` / password `rahul@example.com`
+> e.g. username `sohel@example.com` / password `sohel@example.com`
 
 ---
 
@@ -99,7 +99,7 @@ All data inserted by `V4__seed_lms_demo_data.sql` when running in the `dev` prof
 ### Enroll a learner
 ```
 POST http://localhost:8081/api/learner/courses/1/enroll
-Authorization: Basic Auth  rahul@example.com / rahul@example.com
+Authorization: Basic Auth  sohel@example.com / sohel@example.com
 ```
 
 ### Get all courses
@@ -115,13 +115,13 @@ GET http://localhost:8081/api/courses/1
 ### My enrolled courses
 ```
 GET http://localhost:8081/api/learner/my-courses
-Authorization: Basic Auth  rahul@example.com / rahul@example.com
+Authorization: Basic Auth  sohel@example.com / sohel@example.com
 ```
 
 ### Dashboard
 ```
 GET http://localhost:8081/api/learner/dashboard
-Authorization: Basic Auth  rahul@example.com / rahul@example.com
+Authorization: Basic Auth  sohel@example.com / sohel@example.com
 ```
 
 ### Verify enrollments in DB

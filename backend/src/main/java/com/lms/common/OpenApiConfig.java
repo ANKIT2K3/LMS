@@ -21,7 +21,7 @@ public class OpenApiConfig {
                         .description("""
                                 Learning Management System — REST API
 
-                                **Login first:** `POST /api/auth/login` with `{"email":"rahul@example.com","password":"rahul@example.com"}`
+                                **Login first:** `POST /api/auth/login` with `{"email":"sohel@example.com","password":"sohel@example.com"}`
 
                                 Copy the `token` from the response, click **Authorize** above, and paste it.
                                 """)

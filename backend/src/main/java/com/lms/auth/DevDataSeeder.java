@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * Registers the Flyway-seeded demo users into user_table so they can log in.
  *
  * Password convention: same as the email address.
- * e.g.  rahul@example.com / rahul@example.com
+ * e.g.  sohel@example.com / sohel@example.com
  *
  * Runs only in the "dev" profile, after Flyway migrations are complete.
  * Safe to re-run: AuthService silently skips already-registered users.
@@ -40,7 +40,7 @@ public class DevDataSeeder implements ApplicationRunner {
             new SeedUser("Priya Sharma",  "priya@example.com",  Role.TRAINER),
             new SeedUser("Karan Mehta",   "karan@example.com",  Role.TRAINER),
             // Learners
-            new SeedUser("Rahul Das",     "rahul@example.com",  Role.LEARNER),
+            new SeedUser("Sohel Datta",     "sohel@example.com",  Role.LEARNER),
             new SeedUser("Sneha Patil",   "sneha@example.com",  Role.LEARNER),
             new SeedUser("Amit Verma",    "amit@example.com",   Role.LEARNER),
             new SeedUser("Pooja Ghosh",   "pooja@example.com",  Role.LEARNER),
