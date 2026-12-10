@@ -14,7 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.lms.course.TrainingMode;
 import com.lms.session.SessionResponse;
+import com.lms.session.SessionScope;
 
 import jakarta.validation.Valid;
 
@@ -43,10 +45,15 @@ public class TrainerSessionController {
         return service.forCourse(currentTrainer.require(authentication), courseId);
     }
 
-    @GetMapping("/sessions")
-    public List<SessionResponse> mine(@RequestParam(defaultValue = "false") boolean upcoming,
+       @GetMapping("/sessions")
+    public List<SessionResponse> mine(@RequestParam(required = false) SessionScope scope,
+                                      @RequestParam(required = false) Boolean upcoming,
+                                      @RequestParam(required = false) Long courseId,
+                                      @RequestParam(required = false) TrainingMode mode,
                                       Authentication authentication) {
-        return service.mine(currentTrainer.require(authentication), upcoming);
+        SessionScope effective = scope != null ? scope
+                : Boolean.TRUE.equals(upcoming) ? SessionScope.UPCOMING : SessionScope.ALL;
+        return service.mine(currentTrainer.require(authentication), effective, courseId, mode);
     }
 
     @PutMapping("/sessions/{sessionId}")

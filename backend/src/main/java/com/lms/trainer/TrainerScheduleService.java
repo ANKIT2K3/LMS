@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.ArrayList;
+import java.util.Collections;
+import com.lms.session.SessionScope;
 
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
@@ -59,12 +62,28 @@ public class TrainerScheduleService {
     }
 
     /** All sessions assigned to the trainer (cohort sessions and events), or only upcoming scheduled ones. */
-    @Transactional(readOnly = true)
-    public List<SessionResponse> mine(UserAccount trainer, boolean upcomingOnly) {
-        List<TrainingSession> found = upcomingOnly
-                ? sessions.findUpcoming(trainer.getId(), Instant.now(), Pageable.unpaged())
-                : sessions.findDetailedByTrainerIdOrderByStartAtAscIdAsc(trainer.getId());
-        return found.stream().map(SessionResponse::from).toList();
+        @Transactional(readOnly = true)
+        public List<SessionResponse> mine(UserAccount trainer, SessionScope scope, Long courseId, TrainingMode mode) {
+        Instant now = Instant.now();
+        List<TrainingSession> all = sessions.findDetailedByTrainerIdOrderByStartAtAscIdAsc(trainer.getId()).stream()
+                .filter(s -> courseId == null || courseId.equals(s.getCourseId()))
+                .filter(s -> mode == null || s.getTrainingMode() == mode)
+                .toList();
+        List<TrainingSession> picked = switch (scope) {
+            case UPCOMING -> all.stream().filter(s -> isUpcoming(s, now)).toList();
+            case PAST -> {
+                List<TrainingSession> past = new ArrayList<>(all.stream().filter(s -> !isUpcoming(s, now)).toList());
+                Collections.reverse(past);
+                yield past;
+            }
+            case ALL -> all;
+        };
+        return picked.stream().map(SessionResponse::from).toList();
+    }
+
+    private static boolean isUpcoming(TrainingSession s, Instant now) {
+        return (s.getStatus() == SessionStatus.SCHEDULED || s.getStatus() == SessionStatus.ONGOING)
+                && !s.getEndAt().isBefore(now);
     }
 
     /** Only cohort sessions can be edited; event details are not owned by trainers. */
@@ -133,10 +152,14 @@ public class TrainerScheduleService {
         return session;
     }
 
-    private void apply(TrainingSession session, Course course, UserAccount trainer, SessionRequest r,
+        private void apply(TrainingSession session, Course course, UserAccount trainer, SessionRequest r,
                        Long excludeId) {
         Instant start = r.startAt().toInstant();
-        Instant end = r.endAt().toInstant();
+        Instant end = r.endAt() != null ? r.endAt().toInstant()
+                : r.durationMinutes() != null ? start.plus(Duration.ofMinutes(r.durationMinutes())) : null;
+        if (end == null) {
+            throw TrainerCourseService.badRequest("Provide endAt or durationMinutes");
+        }
         if (!end.isAfter(start)) {
             throw TrainerCourseService.badRequest("endAt must be after startAt");
         }
@@ -150,21 +173,31 @@ public class TrainerScheduleService {
 
         TrainingMode mode = r.trainingMode() != null ? r.trainingMode() : course.getTrainingMode();
         Location location = null;
-        if (mode == TrainingMode.OFFLINE) {
+        String venue = null;
+        String meetingLink = null;
+        if (mode == TrainingMode.ONLINE) {
+            if (r.locationId() != null) {
+                throw TrainerCourseService.badRequest("Online sessions cannot have a locationId");
+            }
+            if (r.meetingLink() == null || r.meetingLink().isBlank()) {
+                throw TrainerCourseService.badRequest("Online sessions require a meetingLink");
+            }
+            meetingLink = r.meetingLink().trim();
+        } else {
             Long locationId = r.locationId() != null ? r.locationId()
                     : (course.getLocation() == null ? null : course.getLocation().getId());
-            if (locationId == null) {
-                throw TrainerCourseService.badRequest("Offline sessions require a locationId");
+            if (locationId != null) {
+                location = locations.findByIdAndActiveTrue(locationId).orElseThrow(
+                        () -> TrainerCourseService.badRequest("Unknown or inactive locationId " + locationId));
             }
-            location = locations.findByIdAndActiveTrue(locationId).orElseThrow(
-                    () -> TrainerCourseService.badRequest("Unknown or inactive locationId " + locationId));
-        } else if (r.locationId() != null) {
-            throw TrainerCourseService.badRequest("Online sessions cannot have a locationId");
+            venue = r.venue() == null || r.venue().isBlank()
+                    ? (location == null ? null : location.getName())
+                    : r.venue().trim();
+            if (venue == null) {
+                throw TrainerCourseService.badRequest("Offline sessions require a venue");
+            }
         }
 
-        String venue = r.venue() == null || r.venue().isBlank()
-                ? (location == null ? null : location.getName())
-                : r.venue().trim();
         BigDecimal hours = r.durationHours() != null ? r.durationHours()
                 : BigDecimal.valueOf(Duration.between(start, end).toMinutes())
                         .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
@@ -174,6 +207,7 @@ public class TrainerScheduleService {
         session.setTrainingMode(mode);
         session.setLocation(location);
         session.setVenue(venue);
+        session.setMeetingLink(meetingLink);
         session.setStartAt(start);
         session.setEndAt(end);
         session.setCapacity(r.capacity());
