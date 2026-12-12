@@ -1,0 +1,119 @@
+.profile-page {
+  --pf-green: var(--color-primary, #86bc25);
+  --pf-green-dark: #0f7a3d;
+  --pf-text: #111;
+  --pf-muted: #6b7280;
+
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+  color: var(--pf-text);
+}
+
+/* Header */
+.profile-page__intro h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+.profile-page__underline {
+  display: block;
+  width: 128px;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--pf-green-dark), var(--pf-green));
+}
+.profile-page__intro p {
+  margin: 24px 0 24px;
+  font-size: 15px;
+  color: var(--pf-muted);
+}
+
+/* Card */
+.profile-card {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.1);
+}
+
+.profile-card__banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  background: var(--pf-green);
+  color: #fff;
+}
+.profile-card__avatar {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--pf-green-dark);
+  color: #fff;
+}
+.profile-card__identity h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+.profile-card__identity p {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+.profile-card__email {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px !important;
+}
+
+/* Details grid */
+.profile-card__details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px 24px;
+  margin: 0;
+  padding: 40px 48px 48px;
+}
+.profile-card__detail {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile-card__detail > svg {
+  flex-shrink: 0;
+  color: var(--pf-text);
+}
+.profile-card__detail:last-child > svg {
+  color: var(--pf-green);
+}
+.profile-card__detail dt {
+  font-size: 14px;
+  color: #374151;
+}
+.profile-card__detail dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .profile-card__details {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 28px 24px;
+  }
+}
+@media (max-width: 560px) {
+  .profile-card__details {
+    grid-template-columns: 1fr;
+  }
+  .profile-card__banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
