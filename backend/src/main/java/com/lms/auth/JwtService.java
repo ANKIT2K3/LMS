@@ -31,7 +31,6 @@ public class JwtService {
 
     private SecretKey getSigningKey() {
     byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-    System.out.println("JWT secret length in bytes: " + keyBytes.length);
     return Keys.hmacShaKeyFor(keyBytes);
 }
 

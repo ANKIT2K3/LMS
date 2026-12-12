@@ -1,39 +1,40 @@
 # LMS backend
 
-## Java packages
+## Run locally
 
-All packages live under `src/main/java/com/lms/` and run in one Spring Boot application.
+Use JDK 21 and PostgreSQL. The backend listens on port 8081 and defaults to `localhost:5432/lms_db`.
 
-| Package | Starter code and ownership |
-| --- | --- |
-| [`auth`](src/main/java/com/lms/auth) | The Auth team owns account lookup, login, registration, and password reset. `UserAccountRepository` loads the account and its role by email. |
-| [`trainer`](src/main/java/com/lms/trainer) | The Trainer team owns delivery workflows. `TrainerSessionService` lists sessions assigned to a trainer. |
-| [`learner`](src/main/java/com/lms/learner) | The Learner team owns learning workflows. `LearnerCatalogService` lists published courses. |
-| [`course`](src/main/java/com/lms/course) | Shared course read model and repository. |
-| [`session`](src/main/java/com/lms/session) | Shared training session read model and repository. |
+```powershell
+createdb -h localhost -p 5432 -U postgres lms_db
+$env:DB_PASSWORD = Read-Host 'PostgreSQL password' -MaskInput
+.\mvnw.cmd spring-boot:run
+```
 
-The starter services are ready to call from Java. Each team can add its controllers and response objects in its own package. When connecting the Trainer service to HTTP, pass the signed-in trainer's account ID from the authenticated principal and enforce access on the server. Extend the read models and repositories as write workflows are added.
+Set `DB_URL` (a JDBC URL) or `SPRING_DATASOURCE_URL` to select another database, and `DB_USERNAME` for another user. Use `SPRING_PROFILES_ACTIVE=prod` to omit demo data. Flyway owns the schema; Hibernate validates it without creating tables.
 
-## Shared login
+## Learner schema and authentication
 
-Use the existing frontend `/auth/login` page for both roles. The Auth team can implement a single `POST /api/auth/login` endpoint in `com.lms.auth`. After verifying the user's identity, use the role from the account record to direct the frontend to the Trainer or Learner dashboard. The backend schema currently stores profiles and roles. Credential verification still needs the chosen identity provider or a credential-storage migration.
+The Learner branch is the database source of truth. Authentication uses the existing `users` table (`user_id`, `full_name`, `email`, `role_id`, `is_active`) and the existing `roles` table. The only credential extension is nullable `users.password_hash`, added by V8 and populated with BCrypt hashes. No `user_table` or `user_roles` tables are created or used.
 
-## Database setup
+Each account has one role. Registration creates a learner or trainer profile; it rejects an existing email rather than changing that user's role. Login verifies the password and assigned role and returns a Bearer token. All learner, enrollment, attendance, and feedback requests use the same `users.user_id`. Inactive profiles cannot authenticate or use existing tokens.
 
-The backend uses Flyway to create the PostgreSQL schema and load reference data at startup. It connects to `localhost:5433/lms_db` by default. Use `SPRING_DATASOURCE_URL` to point it at another PostgreSQL database, and set `DB_USERNAME` if your database user differs from `postgres`.
-
-1. Create an empty database owned by the application user. With the default local settings, run `createdb -h localhost -p 5433 -U postgres lms_db`.
-2. Set `DB_PASSWORD` in your environment to that user's PostgreSQL password.
-3. From the `backend` directory, run `./mvnw.cmd spring-boot:run` in PowerShell or `./mvnw spring-boot:run` in a Unix shell.
-
-## Health check
-
-Send an unauthenticated `GET /api/health` to check that Spring Boot is responding. The endpoint returns HTTP `200` with `{"status":"UP"}` and checks HTTP availability. [Local health endpoint](http://localhost:8081/api/health)
+The dev seeder provisions passwords only for the known Flyway demo users whose hash is missing. Passwords equal their email addresses, for example `sohel@example.com` (learner) and `ananya@example.com` (trainer). Existing hashes are preserved. Production profiles without credentials need administrator provisioning; public registration cannot claim them.
 
 ## Migrations
 
-- `V1` creates `roles`, `locations`, `lookup_types`, `lookups`, `users`, `courses`, `course_supporting_trainers`, and `sessions`. PostgreSQL checks lookup categories, course locations, session statuses, and session trainer assignments.
-- `V2` seeds the three starter roles (`ADMIN`, `TRAINER`, and `LEARNER`), the six lookup categories, and the 12 defined lookup values. The department and designation categories are ready for approved values.
-- `V3` runs with the default `dev` profile and seeds the Kolkata Training Centre, three sample users, the Java Basics course, a supporting trainer, and two sessions.
+- V1: Learner roles, locations, users, courses, supporting trainers, sessions, and materials.
+- V2: Admin, trainer, and learner role reference data.
+- V3: Cohort and event enrollments.
+- V4 (dev): Learner demo locations, users, cohorts, and sessions.
+- V5: Attendance.
+- V6: Session feedback.
+- V7 (dev): Missing session materials.
+- V8: Password hashes on existing users.
 
-Use a separate database for each environment. Set `SPRING_PROFILES_ACTIVE=prod` for a production database so it receives the schema and reference data. To start a fresh development database with reference data only, set `SPRING_FLYWAY_LOCATIONS=classpath:db/migration` before its first startup.
+Historical Learner migrations are unchanged. A database initialized from the older starter schema is not interchangeable with the Learner schema; use a separate database or an explicit data migration. Do not erase Flyway history to suppress checksum errors. Legacy auth tables from other branches are not automatically dropped or imported.
+
+## APIs and checks
+
+`POST /api/auth/register` and `POST /api/auth/login` accept `LEARNER` or `TRAINER`. Password reset is not implemented. See [API docs](API_DOCS.md) for learner endpoints. `GET /api/health` is public and returns the shared response envelope with `data: "UP"`.
+
+Run `./mvnw.cmd test` against a disposable development database configured through the same environment variables. Integration tests exercise registration, login, enrollment ownership, role restrictions, inactive users, and invalid tokens; they create test users and enrollments.

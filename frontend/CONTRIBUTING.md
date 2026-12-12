@@ -43,9 +43,9 @@ Use the theme’s CSS custom properties in feature-owned styles. Reuse shared co
 
 ## Connect authentication and APIs
 
-The Auth team owns the Login, Register, and Forgot Password placeholders. Map the API role to `trainer` or `learner` and call `setSession({ user, accessToken })` on successful authentication. The auth route uses the signed-in role and the saved destination to redirect. The shared Axios client sends the in-memory JWT to the configured API and clears the session on an authenticated 401. The backend must authorize protected requests.
+The Auth team owns Login, Register, and Forgot Password. Login and registration are connected; password reset remains unavailable. Map the API role to `trainer` or `learner` and call `setSession({ user, accessToken })` on successful authentication. The auth route uses the signed-in role and the saved destination to redirect. The shared Axios client sends the JWT restored from session storage to the configured API and clears the session on an authenticated 401. The backend must authorize protected requests.
 
-The client defaults to `/api`, which Vite proxies to the Spring Boot server on port 8080 during development. For a separate API, copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL`. In production, serve `dist/` with a fallback to `index.html` for frontend routes and route `/api` to the backend when using the default base URL.
+The client defaults to `/api`, which Vite proxies to the Spring Boot server on port 8081 during development. For a separate API, copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL`. In production, serve `dist/` with a fallback to `index.html` for frontend routes and route `/api` to the backend when using the default base URL.
 
 ## Before opening a PR
 

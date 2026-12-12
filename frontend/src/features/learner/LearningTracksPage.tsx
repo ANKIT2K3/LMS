@@ -316,7 +316,7 @@ export function LearningTracksPage() {
             const total      = sessionCounts.get(cohort.id) ?? 0
             const completed  = cohort.progressStatus === 'COMPLETED' ? total : 0
             const progress   = total > 0 ? Math.round((completed / total) * 100) : 0
-            const color      = COLORS[i % COLORS.length]
+            const color      = COLORS[i % COLORS.length] ?? 'blue'
 
             return (
               <LearningTrackCard

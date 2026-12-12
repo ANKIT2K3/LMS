@@ -344,7 +344,7 @@ function LocationCombobox({ cities, value, onChange }: LocationComboboxProps) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export function EventCatalogPage() {
-  const { previewReady } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [events,   setEvents]   = useState<Event[]>([]);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [loading,  setLoading]  = useState(true);
@@ -382,7 +382,7 @@ export function EventCatalogPage() {
 
   // Enrollment status (authenticated)
   useEffect(() => {
-    if (!previewReady) return;
+    if (!isAuthenticated) return;
     const controller = new AbortController();
     api.get<{ message: string; data: { sessionId: number }[] }>("/learner/events", {
       signal: controller.signal,
@@ -396,7 +396,7 @@ export function EventCatalogPage() {
           : "Failed to load enrollment status");
       });
     return () => controller.abort();
-  }, [previewReady]);
+  }, [isAuthenticated]);
 
   const offlineCities = useMemo(() =>
     Array.from(new Set(

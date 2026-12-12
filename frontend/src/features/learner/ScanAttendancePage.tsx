@@ -208,7 +208,7 @@ function CameraScanner({ onToken, disabled }: { onToken: (token: string) => void
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export function ScanAttendancePage() {
-  const { user, previewReady } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [token, setToken] = useState("");
   const [manual, setManual] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -226,11 +226,11 @@ export function ScanAttendancePage() {
   }, []);
 
   useEffect(() => {
-    if (!previewReady || !user) return;
+    if (!isAuthenticated || !user) return;
     const controller = new AbortController();
     void refreshHistory(controller.signal);
     return () => controller.abort();
-  }, [previewReady, user, refreshHistory]);
+  }, [isAuthenticated, user, refreshHistory]);
 
   async function submitToken(rawToken: string) {
     const value = rawToken.trim();
@@ -251,7 +251,7 @@ export function ScanAttendancePage() {
     }
   }
 
-  const disabled = busy || !previewReady;
+  const disabled = busy || !isAuthenticated;
 
   return (
     <div className="workspace-stack">
