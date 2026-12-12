@@ -1,8 +1,246 @@
 package com.lms.session;
 
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 public interface TrainingSessionRepository extends Repository<TrainingSession, Long> {
+
     List<TrainingSession> findByTrainerIdOrderByStartAtAscIdAsc(long trainerId);
+
+    // ── PUBLIC: All sessions (cohort sessions + events combined) ─────────────
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   c.course_id AS cohort_id, c.title AS cohort_title,
+                   c.description AS cohort_description, c.start_date AS cohort_start_date,
+                   c.end_date AS cohort_end_date, c.duration_hours AS cohort_duration_hours,
+                   c.status AS cohort_status, c.progress_status AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            LEFT JOIN courses c ON c.course_id = s.course_id
+            ORDER BY s.start_at ASC, s.session_id ASC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findAllSessions();
+
+    // ── PUBLIC: All events — standalone sessions not linked to any cohort ─────
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   NULL::bigint AS cohort_id, NULL::text AS cohort_title,
+                   NULL::text AS cohort_description, NULL::date AS cohort_start_date,
+                   NULL::date AS cohort_end_date, NULL::numeric AS cohort_duration_hours,
+                   NULL::text AS cohort_status, NULL::text AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            WHERE s.course_id IS NULL
+            ORDER BY s.start_at ASC, s.session_id ASC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findAllEvents();
+
+    // ── PUBLIC: Single session or event by ID ─────────────────────────────────
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   c.course_id AS cohort_id, c.title AS cohort_title,
+                   c.description AS cohort_description, c.start_date AS cohort_start_date,
+                   c.end_date AS cohort_end_date, c.duration_hours AS cohort_duration_hours,
+                   c.status AS cohort_status, c.progress_status AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            LEFT JOIN courses c ON c.course_id = s.course_id
+            WHERE s.session_id = :sessionId
+            """, nativeQuery = true)
+    Optional<SessionDetailRow> findSessionDetailById(Long sessionId);
+
+    // ── PUBLIC: All sessions belonging to a cohort ────────────────────────────
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   c.course_id AS cohort_id, c.title AS cohort_title,
+                   c.description AS cohort_description, c.start_date AS cohort_start_date,
+                   c.end_date AS cohort_end_date, c.duration_hours AS cohort_duration_hours,
+                   c.status AS cohort_status, c.progress_status AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            LEFT JOIN courses c ON c.course_id = s.course_id
+            WHERE s.course_id = :cohortId
+            ORDER BY s.start_at ASC, s.session_id ASC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findSessionsByCohortId(Long cohortId);
+
+    // ── LEARNER: All events directly enrolled in (session_id enrollment, course_id IS NULL) ─
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   NULL::bigint AS cohort_id, NULL::text AS cohort_title,
+                   NULL::text AS cohort_description, NULL::date AS cohort_start_date,
+                   NULL::date AS cohort_end_date, NULL::numeric AS cohort_duration_hours,
+                   NULL::text AS cohort_status, NULL::text AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            WHERE s.course_id IS NULL
+              AND s.session_id IN (
+                  SELECT e.session_id FROM enrollments e
+                  WHERE e.learner_id = :learnerId AND e.session_id IS NOT NULL
+              )
+            ORDER BY s.start_at ASC, s.session_id ASC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findEnrolledEventsForLearner(Long learnerId);
+
+    // ── LEARNER: Upcoming events (standalone, SCHEDULED, future, direct enroll) ─
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   NULL::bigint AS cohort_id, NULL::text AS cohort_title,
+                   NULL::text AS cohort_description, NULL::date AS cohort_start_date,
+                   NULL::date AS cohort_end_date, NULL::numeric AS cohort_duration_hours,
+                   NULL::text AS cohort_status, NULL::text AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            WHERE s.course_id IS NULL
+              AND s.session_id IN (
+                  SELECT e.session_id FROM enrollments e
+                  WHERE e.learner_id = :learnerId AND e.session_id IS NOT NULL
+              )
+              AND s.status = 'SCHEDULED' AND s.start_at > NOW()
+            ORDER BY s.start_at ASC, s.session_id ASC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findUpcomingEventsForLearner(Long learnerId);
+
+    // ── LEARNER: Upcoming cohort sessions (from cohort enrollments) ───────────
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   c.course_id AS cohort_id, c.title AS cohort_title,
+                   c.description AS cohort_description, c.start_date AS cohort_start_date,
+                   c.end_date AS cohort_end_date, c.duration_hours AS cohort_duration_hours,
+                   c.status AS cohort_status, c.progress_status AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            JOIN courses c ON c.course_id = s.course_id
+            WHERE s.course_id IN (
+                SELECT e.course_id FROM enrollments e
+                WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
+            )
+              AND s.status = 'SCHEDULED' AND s.start_at > NOW()
+            ORDER BY s.start_at ASC, s.session_id ASC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findUpcomingCohortSessionsForLearner(Long learnerId);
+
+    // ── LEARNER: Session history — all past (direct events + cohort sessions) ──
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   c.course_id AS cohort_id, c.title AS cohort_title,
+                   c.description AS cohort_description, c.start_date AS cohort_start_date,
+                   c.end_date AS cohort_end_date, c.duration_hours AS cohort_duration_hours,
+                   c.status AS cohort_status, c.progress_status AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            LEFT JOIN courses c ON c.course_id = s.course_id
+            WHERE (
+                s.session_id IN (
+                    SELECT e.session_id FROM enrollments e
+                    WHERE e.learner_id = :learnerId AND e.session_id IS NOT NULL
+                )
+                OR s.course_id IN (
+                    SELECT e.course_id FROM enrollments e
+                    WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
+                )
+            )
+              AND s.start_at < NOW()
+            ORDER BY s.start_at DESC, s.session_id DESC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findSessionHistoryForLearner(Long learnerId);
+
+    // ── LEARNER: Completed sessions/events (direct + cohort) ──────────────────
+    @Query(value = """
+            SELECT s.session_id,
+                   s.title AS session_title, s.description AS session_description,
+                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.status AS session_status, s.training_mode AS session_training_mode,
+                   s.progress_status AS session_progress_status,
+                   s.duration_hours AS session_duration_hours,
+                   u.user_id AS trainer_id, u.full_name AS trainer_name, u.email AS trainer_email,
+                   l.location_id, l.location_name, l.city_name,
+                   c.course_id AS cohort_id, c.title AS cohort_title,
+                   c.description AS cohort_description, c.start_date AS cohort_start_date,
+                   c.end_date AS cohort_end_date, c.duration_hours AS cohort_duration_hours,
+                   c.status AS cohort_status, c.progress_status AS cohort_progress_status
+            FROM sessions s
+            JOIN users u ON u.user_id = s.trainer_id
+            LEFT JOIN locations l ON l.location_id = s.location_id
+            LEFT JOIN courses c ON c.course_id = s.course_id
+            WHERE (
+                s.session_id IN (
+                    SELECT e.session_id FROM enrollments e
+                    WHERE e.learner_id = :learnerId AND e.session_id IS NOT NULL
+                )
+                OR s.course_id IN (
+                    SELECT e.course_id FROM enrollments e
+                    WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
+                )
+            )
+              AND s.status = 'COMPLETED'
+            ORDER BY s.start_at DESC, s.session_id DESC
+            """, nativeQuery = true)
+    List<SessionDetailRow> findCompletedSessionsForLearner(Long learnerId);
 }

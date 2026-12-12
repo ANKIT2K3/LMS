@@ -147,7 +147,48 @@
 .ui-modal__header { justify-content: space-between; }
 .ui-modal__header h2 { font-size: var(--text-navbar); }
 .ui-modal__header p { margin-top: var(--space-2); color: var(--color-text-secondary); }
+.ui-modal__close { border: 0; background: transparent; box-shadow: none; }
+.ui-modal .ui-modal__close:hover:not(:disabled) { border: 0; background: var(--color-neutral-soft); }
+.ui-modal--center-title .ui-modal__header { position: relative; justify-content: center; }
+.ui-modal--center-title .ui-modal__header > div { width: 100%; text-align: center; }
+.ui-modal--center-title .ui-modal__header > button { position: absolute; inset: 0 0 auto auto; }
+.ui-modal--center-title .ui-modal__header p { margin-bottom: 0; }
 .ui-modal__footer { justify-content: flex-end; flex-wrap: wrap; }
+
+.ui-progress {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-neutral-soft);
+  color: var(--color-primary);
+}
+.ui-progress::-webkit-progress-bar { background: var(--color-neutral-soft); }
+.ui-progress::-webkit-progress-value { border-radius: var(--radius-pill); background: var(--color-primary); }
+.ui-progress::-moz-progress-bar { border-radius: var(--radius-pill); background: var(--color-primary); }
+.ui-ring { position: relative; flex: none; margin: 0; }
+.ui-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ui-ring circle { fill: none; stroke-width: 9; }
+.ui-ring__track { stroke: var(--color-neutral-soft); }
+.ui-ring__value { stroke: var(--color-primary); stroke-linecap: round; }
+.ui-ring__label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  font-weight: var(--weight-bold);
+}
+
+.ui-trend-chart { width: 100%; min-width: 0; }
+.ui-trend-chart svg { width: 100%; height: auto; overflow: visible; }
+.ui-trend-chart__grid { stroke: var(--color-border); stroke-width: 1; }
+.ui-trend-chart__axis-label { fill: var(--color-muted); font: 10px var(--font-sans); }
+.ui-trend-chart__line { fill: none; stroke: var(--color-secondary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ui-trend-chart__point { fill: var(--color-surface); stroke: var(--color-secondary); stroke-width: 2; }
 
 @media (max-width: 60rem) {
   .ui-sidebar { position: static; height: auto; max-height: calc(100dvh - var(--height-navbar)); }
