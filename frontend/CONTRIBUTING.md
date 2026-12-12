@@ -10,7 +10,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-The app opens at the shared login page. In the development navbar, use **Preview as** to switch between Guest, Trainer, and Learner. Guest access to a protected URL goes to Login. A signed-in user opening another role’s URL goes to their own dashboard. In a production build, the preview control and mock users are disabled.
+The app opens at the shared login page. Sign in with a registered Learner or Trainer role to reach its dashboard. Guest access to a protected URL goes to Login, and a signed-in user opening another role’s URL goes to their own dashboard.
 
 ## Team ownership
 

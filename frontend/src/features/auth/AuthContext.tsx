@@ -16,67 +16,32 @@ export interface AuthSession {
 
 type AuthState = {
   user: AuthUser | null
-  isPreview: boolean
   setSession: (session: AuthSession) => void
   signOut: () => void
-  setPreviewRole: (role: Role | null) => void
 }
 
 const AuthContext = createContext<AuthState | null>(null)
-const previewKey = 'lms.dev.preview-role'
-
-function readPreviewRole(): Role | null {
-  if (import.meta.env.DEV) {
-    try {
-      const role = sessionStorage.getItem(previewKey)
-      if (role === 'trainer' || role === 'learner') return role
-    } catch {
-      // Preview still works in memory when browser storage is unavailable.
-    }
-  }
-  return null
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setRealSession] = useState<AuthSession | null>(null)
-  const [previewRole, setPreviewRoleState] = useState(readPreviewRole)
-
-  const setPreviewRole = useCallback((role: Role | null) => {
-    if (!import.meta.env.DEV) return
-    setPreviewRoleState(role)
-    try {
-      if (role) sessionStorage.setItem(previewKey, role)
-      else sessionStorage.removeItem(previewKey)
-    } catch {
-      // The in-memory selection remains available.
-    }
-  }, [])
 
   const setSession = useCallback((nextSession: AuthSession) => {
-    setPreviewRole(null)
     setApiAccessToken(nextSession.accessToken)
     setRealSession(nextSession)
-  }, [setPreviewRole])
+  }, [])
 
   const signOut = useCallback(() => {
     setApiAccessToken(null)
     setRealSession(null)
-    setPreviewRole(null)
-  }, [setPreviewRole])
+  }, [])
 
   useEffect(() => onApiUnauthorized(signOut), [signOut])
 
-  const previewUser: AuthUser | null = import.meta.env.DEV && previewRole
-    ? { id: `preview-${previewRole}`, name: previewRole === 'trainer' ? 'Rahul Verma' : 'Samarth', role: previewRole }
-    : null
-
   return (
     <AuthContext.Provider value={{
-      user: session?.user ?? previewUser,
-      isPreview: !session && !!previewUser,
+      user: session?.user ?? null,
       setSession,
       signOut,
-      setPreviewRole,
     }}>
       {children}
     </AuthContext.Provider>
