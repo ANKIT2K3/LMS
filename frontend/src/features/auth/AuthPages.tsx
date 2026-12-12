@@ -7,6 +7,11 @@ import { paths, postLoginPath } from '@/app/paths'
 import type { Role } from '@/app/paths'
 import { useAuth } from './AuthContext'
 import { api } from '@/services/api'
+import axios from 'axios'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { paths, postLoginPath, type Role } from '@/app/paths'
+import { useAuth } from '@/features/auth/AuthContext'
+import { Button, Card, CardBody, Input } from '@/components/ui'
 import './auth.css'
 
 type Mode = 'login' | 'register' | 'reset'
@@ -43,6 +48,50 @@ function BrandPanel() {
     { Icon: LineChart, title: 'Useful role-based views', text: 'A focused workspace for learners and trainers.' },
   ]
 
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    const form = new FormData(event.currentTarget)
+    const email = String(form.get('email') ?? '').trim()
+    const password = String(form.get('password') ?? '')
+
+    if (mode === 'reset') {
+      setNotice('If an account exists for that address, a reset link has been sent.')
+      return
+    }
+
+    try {
+      setBusy(true)
+      const payload =
+        mode === 'register'
+          ? {
+              fullName: String(form.get('name') ?? '').trim(),
+              email,
+              password,
+              role: role.toUpperCase(),
+            }
+          : { email, password, role: role.toUpperCase() }
+
+      const res = await axios.post<AuthResponse>(`/api/auth/${mode === 'register' ? 'register' : 'login'}`, payload)
+
+      const userRole = normalizeRole(res.data.role)
+      setSession({
+        user: { id: res.data.email, name: res.data.fullName, role: userRole },
+        accessToken: res.data.token,
+      })
+      navigate(postLoginPath(userRole, (state as { returnTo?: unknown } | null)?.returnTo), { replace: true })
+    } catch (e: unknown) {
+      if (axios.isAxiosError(e)) {
+        setError(e.response?.data?.error || e.response?.data?.message || 'Login failed. Please check your details.')
+      } else {
+        setError('Something went wrong. Please try again.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <aside className="auth-brand" aria-label="LearnTrack introduction">
       <div className="auth-brand__glow" aria-hidden="true" />
@@ -63,6 +112,64 @@ function BrandPanel() {
       </div>
       <p className="auth-brand__footer">LearnTrack · Learning, made clear</p>
     </aside>
+    <Card className="auth-card" aria-labelledby="auth-title">
+      <CardBody>
+        <header className="auth-card__intro">
+          <h1 id="auth-title">{title}</h1>
+          <p>{description}</p>
+        </header>
+        <form className="auth-form" onSubmit={handleSubmit}>
+          {mode === 'register' && <Input label="Full name" name="name" autoComplete="name" required />}
+          <Input label="Email address" name="email" type="email" autoComplete="email" required />
+          {mode !== 'reset' && (
+            <Input
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              required
+            />
+          )}
+
+          {mode !== 'reset' && (
+            <div className="auth-form__role" role="radiogroup" aria-label="Account type">
+              <label>
+                <input
+                  type="radio"
+                  name="role"
+                  value="learner"
+                  checked={role === 'learner'}
+                  onChange={() => setRole('learner')}
+                />
+                Learner
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="role"
+                  value="trainer"
+                  checked={role === 'trainer'}
+                  onChange={() => setRole('trainer')}
+                />
+                Trainer
+              </label>
+            </div>
+          )}
+
+          {mode === 'login' && <Link className="auth-form__recovery" to={paths.forgotPassword} state={state}>Forgot password?</Link>}
+          <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : submit}</Button>
+          <p className="auth-form__notice" role="status">
+            {error && <span className="auth-form__error">{error}</span>}
+            {!error && notice}
+          </p>
+        </form>
+        <p className="auth-card__switch">
+          {mode === 'login'
+            ? <>New to LMS? <Link to={paths.register} state={state}>Sign up</Link></>
+            : <Link to={paths.login} state={state}>{mode === 'register' ? 'Already have an account? Log in' : 'Back to log in'}</Link>}
+        </p>
+      </CardBody>
+    </Card>
   )
 }
 

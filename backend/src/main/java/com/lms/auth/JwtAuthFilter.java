@@ -51,7 +51,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         // the token's role must still be one the user actually has
         if (jwtService.isTokenValid(token, user) && user.getRoles().contains(activeRole)) {
             var authToken = new UsernamePasswordAuthenticationToken(
-                    user, null,
+                    new LmsUserDetails(user, user), null,
                     List.of(new SimpleGrantedAuthority("ROLE_" + activeRole.name())));
             authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authToken);
