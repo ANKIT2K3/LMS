@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import type { ReactNode } from 'react'
 import { LogOut, Menu, X } from 'lucide-react'
 import { matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { paths } from '@/app/paths'
@@ -8,10 +7,10 @@ import type { SidebarLink } from '@/components/ui'
 import { useAuth } from '@/features/auth/AuthContext'
 import './layouts.css'
 
-export type WorkspaceLayoutProps = { links: SidebarLink[]; preview?: ReactNode }
+export type WorkspaceLayoutProps = { links: SidebarLink[] }
 
 export function WorkspaceLayout({
-  label, links, preview,
+  label, links,
 }: WorkspaceLayoutProps & { label: string }) {
   const { user, signOut } = useAuth()
   const { pathname } = useLocation()
@@ -41,7 +40,6 @@ export function WorkspaceLayout({
           <span className="workspace-navbar__title">{active?.label ?? label}</span>
         </>}
         actions={<>
-          {preview}
           <Button variant="ghost" size="icon" aria-label="Sign out" title="Sign out" onClick={() => {
             signOut()
             void navigate(paths.login, { replace: true })

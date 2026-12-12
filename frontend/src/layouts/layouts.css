@@ -1,4 +1,5 @@
 .auth-shell { min-height: 100dvh; display: flex; flex-direction: column; }
+.auth-shell--experience { display: block; min-height: 100dvh; }
 .auth-navbar > .ui-navbar__inner {
   width: min(calc(100% - var(--space-16)), var(--width-content));
   margin-inline: auto;
