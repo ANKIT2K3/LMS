@@ -1,20 +1,23 @@
 .profile-page {
   --pf-green: var(--color-primary, #86bc25);
-  --pf-green-dark: #0f7a3d;
-  --pf-text: #111;
-  --pf-muted: #6b7280;
+  --pf-green-dark: var(--color-secondary, #5f8a16);
+  --pf-text: var(--color-text, #0f1110);
+  --pf-muted: var(--color-muted, #80868b);
 
   max-width: 1200px;
   margin: 0 auto;
   padding: 32px 24px 48px;
   color: var(--pf-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
 }
 
 /* Header */
 .profile-page__intro h1 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
+  font-size: var(--text-page);
+  font-weight: var(--weight-bold);
 }
 .profile-page__underline {
   display: block;
@@ -26,7 +29,7 @@
 }
 .profile-page__intro p {
   margin: 24px 0 24px;
-  font-size: 15px;
+  font-size: var(--text-control);
   color: var(--pf-muted);
 }
 
@@ -56,20 +59,20 @@
   background: var(--pf-green-dark);
   color: #fff;
 }
-.profile-card__identity h2 {
+.profile-card__identity h1 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 700;
+  font-size: var(--text-page);
+  font-weight: var(--weight-bold);
 }
 .profile-card__identity p {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: var(--text-control);
 }
 .profile-card__email {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px !important;
+  font-size: var(--text-control);
 }
 
 /* Details grid */
@@ -87,19 +90,16 @@
 }
 .profile-card__detail > svg {
   flex-shrink: 0;
-  color: var(--pf-text);
-}
-.profile-card__detail:last-child > svg {
-  color: var(--pf-green);
+  color: var(--color-secondary);
 }
 .profile-card__detail dt {
-  font-size: 14px;
-  color: #374151;
+  font-size: var(--text-meta);
+  color: var(--color-text-secondary);
 }
 .profile-card__detail dd {
   margin: 2px 0 0;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--text-control);
+  font-weight: var(--weight-semibold);
 }
 
 @media (max-width: 900px) {

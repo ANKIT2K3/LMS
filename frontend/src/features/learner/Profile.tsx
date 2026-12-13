@@ -49,19 +49,13 @@ export function Profile() {
 
   return (
     <div className="profile-page">
-      <header className="profile-page__intro">
-        <h1>My Profile</h1>
-        <span className="profile-page__underline" aria-hidden="true" />
-        <p>Track your rewarded skill badges and profile info</p>
-      </header>
-
       <section className="profile-card" aria-label="Profile details">
         <div className="profile-card__banner">
           <span className="profile-card__avatar" aria-hidden="true">
             <User size={44} strokeWidth={1.8} />
           </span>
           <div className="profile-card__identity">
-            <h2>{user?.name ?? ''}</h2>
+            <h1>{user?.name ?? ''}</h1>
             <p>{profile.designation}</p>
             <p className="profile-card__email">
               <Mail size={16} aria-hidden="true" />
