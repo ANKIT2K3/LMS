@@ -19,3 +19,22 @@
 @media (max-width: 42rem) {
   .dev-role label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* Role selector */
+.auth-form__role {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.88rem;
+}
+
+.auth-form__role label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.auth-form__error {
+  color: var(--danger, #d92d20);
+  font-weight: 600;
+}

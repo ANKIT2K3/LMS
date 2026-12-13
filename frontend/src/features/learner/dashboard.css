@@ -1,0 +1,281 @@
+/* Add to your dashboard.css (or import separately).
+   Replace the color fallbacks with your design tokens. */
+
+.my-trainings {
+  --mt-green: var(--color-primary, #86bc25);
+  --mt-green-dark: #4d7a0a;
+  --mt-green-soft: #eaf4d6;
+  --mt-blue-soft: #e3ecfb;
+  --mt-blue: #3b5fb5;
+  --mt-border: var(--color-border, #e5e7e2);
+  --mt-muted: var(--color-text-muted, #7a7f78);
+}
+
+.my-trainings__muted { font-size: 12px; color: var(--mt-muted); }
+
+/* Stats */
+.my-trainings__stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.my-trainings__stat p { margin: 4px 0 0; font-size: 12px; color: var(--mt-muted); }
+.my-trainings__stat strong { display: block; margin-top: 14px; font-size: 24px; font-weight: 700; }
+.my-trainings__stat-icon {
+  display: grid; place-items: center;
+  width: 32px; height: 32px; border-radius: 8px;
+  background: var(--mt-green-soft); color: var(--mt-green-dark);
+}
+
+/* Rows */
+.my-trainings__list { display: flex; flex-direction: column; gap: 16px; }
+.my-trainings__row { display: flex; align-items: center; gap: 14px; }
+.my-trainings__row-info { flex: 1; min-width: 0; }
+.my-trainings__row-info h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.my-trainings__row-info p {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin: 4px 0 0; font-size: 11px; color: var(--mt-muted);
+}
+
+.my-trainings__date {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0;
+  line-height: 1;
+}
+.my-trainings__date strong { font-size: 14px; font-weight: 700; }
+.my-trainings__date small { margin-top: 3px; font-size: 8px; font-weight: 700; letter-spacing: .04em; }
+.my-trainings__date--onsite { background: var(--mt-green-soft); color: var(--mt-green-dark); }
+.my-trainings__date--online { background: var(--mt-blue-soft); color: var(--mt-blue); }
+
+.my-trainings__pill {
+  padding: 6px 12px; border-radius: 6px;
+  background: var(--mt-green-soft); color: var(--mt-green-dark);
+  font-size: 11px; font-weight: 600;
+}
+
+/* Buttons */
+.my-trainings__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-trainings__btn {
+  padding: 6px 12px; border-radius: 6px;
+  border: 1px solid var(--mt-border); background: #fff;
+  font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.my-trainings__btn:hover { background: #f5f6f3; }
+.my-trainings__btn--primary { background: var(--mt-green); border-color: var(--mt-green); color: #1b2a05; }
+.my-trainings__btn--primary:hover { background: #78aa1f; }
+
+/* Certificates */
+.my-trainings__certs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.my-trainings__cert { border: 1px solid var(--mt-border); border-radius: 8px; overflow: hidden; }
+.my-trainings__cert-button { display: block; padding: 0; width: 100%; background: #fff; color: inherit; text-align: left; cursor: pointer; }
+.my-trainings__cert-button:hover { border-color: var(--mt-green); }
+.my-trainings__cert-banner {
+  display: grid; place-items: center; height: 40px;
+  background: #1a2308; color: var(--mt-green);
+}
+.my-trainings__cert-body { display: grid; gap: 4px; padding: 12px; }
+.my-trainings__cert-body strong { margin: 0; font-size: 12px; font-weight: 600; }
+.my-trainings__cert-body span { margin: 0; font-size: 10px; color: var(--mt-muted); }
+
+/* Skills */
+.my-trainings__skills { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-trainings__skill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 6px;
+  background: var(--mt-green-soft); color: var(--mt-green-dark);
+  font-size: 11px; font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .my-trainings__stats { grid-template-columns: repeat(2, 1fr); }
+  .my-trainings__certs { grid-template-columns: 1fr; }
+  .my-trainings__row { flex-wrap: wrap; }
+}
+
+/* Empty state text */
+.my-trainings__empty {
+  color: var(--mt-muted);
+  font-size: 13px;
+  padding: var(--space-2, 8px) 0;
+  margin: 0;
+}
+
+/* ── Feedback modal ───────────────────────────────────────────────────────── */
+
+.fb-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+}
+
+.fb-eyebrow {
+  margin: 0;
+  font-size: var(--text-meta, 0.75rem);
+  font-weight: var(--weight-bold, 700);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary, var(--mt-muted));
+  text-align: center;
+}
+
+.fb-title {
+  margin: 0;
+  font-size: var(--text-navbar, 1.125rem);
+  font-weight: var(--weight-bold, 700);
+  text-align: center;
+  color: var(--color-text, #1a1a1a);
+}
+
+.fb-meta {
+  margin: 0;
+  font-size: var(--text-meta, 0.75rem);
+  color: var(--color-text-secondary, var(--mt-muted));
+  text-align: center;
+}
+
+/* Stars */
+.fb-stars {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-1, 0.25rem) 0;
+}
+
+.fb-star {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--mt-green, var(--color-primary, #86bc25));
+  transition: transform 100ms ease;
+  display: flex;
+  align-items: center;
+}
+
+.fb-star:hover,
+.fb-star:focus-visible { transform: scale(1.15); outline: none; }
+
+/* unfilled star uses stroke only */
+.fb-star svg { fill: none; stroke: currentColor; }
+/* filled star */
+.fb-star--on svg { fill: currentColor; }
+
+/* Comment label */
+.fb-label {
+  margin: 0;
+  font-size: var(--text-control, 0.875rem);
+  font-weight: var(--weight-semibold, 600);
+  color: var(--color-text, #1a1a1a);
+}
+
+/* Comment textarea */
+.fb-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--color-border, var(--mt-border));
+  border-radius: var(--radius-control, 8px);
+  background: var(--color-input, var(--color-surface));
+  color: var(--color-text, #1a1a1a);
+  font-family: inherit;
+  font-size: var(--text-control, 0.875rem);
+  resize: vertical;
+}
+
+.fb-textarea:focus {
+  outline: none;
+  border-color: var(--mt-green, var(--color-primary));
+  box-shadow: 0 0 0 3px var(--mt-green-soft, var(--color-soft));
+}
+
+/* Submit button */
+.fb-submit { width: 100%; }
+
+.fb-error { margin: 0; color: #b42318; font-size: var(--text-meta, 0.75rem); }
+
+.materials-modal { display: grid; gap: 18px; width: min(480px, 72vw); }
+.materials-modal__summary { display: flex; align-items: center; gap: 10px; color: var(--color-text-secondary, var(--mt-muted)); font-size: var(--text-control, 0.875rem); }
+.materials-modal__summary-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--mt-green-soft); color: var(--mt-green-dark); }
+.materials-modal__list { display: grid; gap: 12px; }
+.materials-modal__empty { margin: 0; padding: 22px 16px; border: 1px dashed var(--mt-border); border-radius: var(--radius-control, 8px); color: var(--color-text-secondary, var(--mt-muted)); font-size: var(--text-control, 0.875rem); text-align: center; }
+.materials-modal__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border, var(--mt-border));
+  border-radius: 12px;
+  background: #fff;
+}
+.materials-modal__file-icon { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px; background: #f3f6ee; color: var(--mt-green-dark); }
+.materials-modal__info { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.materials-modal__info strong { color: var(--color-text, #1a1a1a); font-size: var(--text-control, 0.875rem); }
+.materials-modal__info span { color: var(--color-text-secondary, var(--mt-muted)); font-size: var(--text-meta, 0.75rem); }
+.materials-modal__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border: 1px solid var(--mt-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--mt-green-dark, var(--color-secondary));
+  font-size: var(--text-meta, 0.75rem);
+  font-weight: var(--weight-semibold, 600);
+  text-decoration: none;
+}
+.materials-modal__action:hover { border-color: var(--mt-green); background: #f7faef; text-decoration: none; }
+
+.certificate-modal { overflow: hidden; border: 1px solid var(--mt-border); border-radius: 14px; background: #fff; }
+.certificate-modal__brand {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 26px 16px;
+  color: #fff;
+  background: linear-gradient(110deg, #19250d, #35530c);
+}
+.certificate-modal__brand strong { font-size: 22px; }
+.certificate-modal__brand span { color: #c6d991; font-size: 10px; letter-spacing: .24em; }
+.certificate-modal__body { display: grid; justify-items: center; padding: 30px 18px; text-align: center; }
+.certificate-modal__body p { margin: 4px 0; color: var(--mt-muted); font-size: 13px; }
+.certificate-modal__body h2 { margin: 8px 0; color: #171a14; font-size: 28px; }
+.certificate-modal__body h3 { margin: 8px 0; color: #171a14; font-size: 18px; }
+.certificate-modal__body > span { color: #454b45; font-size: 13px; }
+.certificate-modal__verify { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 20px 16px; background: #fafbf9; }
+.certificate-modal__verify-icon { display: grid; place-items: center; width: 52px; height: 52px; color: var(--mt-green-dark); }
+.certificate-modal__verify > div { display: grid; gap: 4px; color: var(--mt-muted); font-size: 11px; }
+.certificate-modal__verify strong { color: var(--mt-green-dark); font-size: 14px; }
+.certificate-modal__verify small { font-size: 10px; }
+.certificate-modal__message { margin: 0; padding: 8px 14px; color: var(--mt-green-dark); font-size: 12px; }
+.certificate-modal__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
+.certificate-modal__actions .ui-button { min-height: 42px; }
+
+@media print {
+  .certificate-modal__actions { display: none; }
+}
+
+/* Thank-you state */
+.fb-thanks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-4, 1rem) 0;
+  text-align: center;
+}
+
+.fb-thanks__icon { color: var(--mt-green, var(--color-primary)); }
+
+.fb-thanks h3 {
+  margin: 0;
+  font-size: var(--text-navbar, 1.125rem);
+  font-weight: var(--weight-bold, 700);
+}
+
+.fb-thanks p {
+  margin: 0;
+  color: var(--color-text-secondary, var(--mt-muted));
+  font-size: var(--text-control, 0.875rem);
+}

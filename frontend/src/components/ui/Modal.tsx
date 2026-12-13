@@ -10,9 +10,10 @@ type ModalProps = {
   description?: string
   children: ReactNode
   footer?: ReactNode
+  centerTitle?: boolean
 }
 
-export function Modal({ open, onClose, title, description, children, footer }: ModalProps) {
+export function Modal({ open, onClose, title, description, children, footer, centerTitle = false }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const headingId = useId()
   const descriptionId = useId()
@@ -27,7 +28,7 @@ export function Modal({ open, onClose, title, description, children, footer }: M
   return (
     <dialog
       ref={dialogRef}
-      className="ui-modal"
+      className={`ui-modal${centerTitle ? ' ui-modal--center-title' : ''}`}
       aria-labelledby={headingId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
@@ -41,7 +42,7 @@ export function Modal({ open, onClose, title, description, children, footer }: M
             <h2 id={headingId}>{title}</h2>
             {description && <p id={descriptionId}>{description}</p>}
           </div>
-          <Button size="icon" variant="ghost" aria-label="Close dialog" onClick={onClose}><X size={18} /></Button>
+          <Button size="icon" variant="ghost" className="ui-modal__close" aria-label="Close dialog" onClick={onClose}><X size={18} /></Button>
         </header>
         <div>{children}</div>
         {footer && <footer className="ui-modal__footer">{footer}</footer>}
