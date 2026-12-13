@@ -7,6 +7,7 @@ import { EventCatalogPage } from './EventCatalogPage'
 import { EventDetailPage } from './EventDetailPage'
 import { LearningTrackDetailPage } from './LearningTrackDetailPage'
 import { LearningTracksPage } from './LearningTracksPage'
+import { Profile } from './Profile'
 import { ScanAttendancePage } from './ScanAttendancePage'
 import { SessionDetailPage } from './SessionDetailPage'
 
@@ -58,6 +59,10 @@ export const learnerRoutes: WorkspaceRoute[] = [
       label: 'Session check-in',
       icon: ScanLine,
     },
+  },
+  {
+    path: 'profile',
+    Component: Profile,
   },
   {
     path: 'catalog/:eventId',

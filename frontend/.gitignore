@@ -2,3 +2,14 @@ node_modules/
 dist/
 .npm-cache/
 *.local
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+target/

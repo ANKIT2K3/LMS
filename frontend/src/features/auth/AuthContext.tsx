@@ -6,6 +6,7 @@ import { api, onApiUnauthorized, setApiAccessToken } from '@/services/api'
 export interface AuthUser {
   id: string
   name: string
+  email?: string
   role: Role
 }
 
@@ -161,7 +162,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, previewRole, previewName, setPreviewRole])
 
   const previewUser: AuthUser | null = import.meta.env.DEV && previewRole
-    ? { id: `preview-${previewRole}`, name: previewName ?? 'Preview user', role: previewRole }
+    ? {
+        id: `preview-${previewRole}`,
+        name: previewName ?? 'Preview user',
+        email: DEV_CREDENTIALS[previewRole]?.email,
+        role: previewRole,
+      }
     : null
 
   return (
