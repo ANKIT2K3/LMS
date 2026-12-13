@@ -25,6 +25,9 @@
   padding: var(--space-6-5) var(--space-7-5) var(--space-12);
 }
 .workspace-user { display: flex; align-items: center; gap: 0.6875rem; }
+.workspace-user--link { color: inherit; text-decoration: none; border-radius: var(--radius-control); }
+.workspace-user--link:hover { background: var(--color-sidebar-hover); }
+.workspace-user--link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .workspace-user__avatar { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; color: var(--color-on-primary); background: var(--color-primary); font-weight: var(--weight-bold); }
 .workspace-user strong { color: var(--color-surface); font-weight: var(--weight-semibold); }
 .workspace-user p { font-size: var(--text-meta); }

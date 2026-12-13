@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LogOut, Menu, X } from 'lucide-react'
-import { matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, matchPath, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { paths } from '@/app/paths'
 import { Button, Navbar, Sidebar } from '@/components/ui'
 import type { SidebarLink } from '@/components/ui'
@@ -20,6 +20,9 @@ export function WorkspaceLayout({
   const [menuOpen, setMenuOpen] = useState(false)
   const active = links.find(({ to, end }) => matchPath({ path: to, end: end ?? false }, pathname))
   const initials = user?.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  const title = label === 'Learner' && pathname === `${paths.learner}/profile`
+    ? 'Profile'
+    : active?.label ?? label
 
   return (
     <div className="workspace-shell">
@@ -38,7 +41,7 @@ export function WorkspaceLayout({
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </Button>
-          <span className="workspace-navbar__title">{active?.label ?? label}</span>
+          <span className="workspace-navbar__title">{title}</span>
         </>}
         actions={<>
           {preview}
@@ -57,10 +60,21 @@ export function WorkspaceLayout({
         links={links}
         onNavigate={() => setMenuOpen(false)}
         footer={user && (
-          <div className="workspace-user">
-            <span className="workspace-user__avatar" aria-hidden="true">{initials}</span>
-            <div><strong>{user.name}</strong><p>{label}</p></div>
-          </div>
+          label === 'Learner' ? (
+            <Link
+              to={`${paths.learner}/profile`}
+              className="workspace-user workspace-user--link"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span className="workspace-user__avatar" aria-hidden="true">{initials}</span>
+              <div><strong>{user.name}</strong><p>{label}</p></div>
+            </Link>
+          ) : (
+            <div className="workspace-user">
+              <span className="workspace-user__avatar" aria-hidden="true">{initials}</span>
+              <div><strong>{user.name}</strong><p>{label}</p></div>
+            </div>
+          )
         )}
       />
       <main className="workspace-view" id="main-content" tabIndex={-1}><Outlet /></main>

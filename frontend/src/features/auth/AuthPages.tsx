@@ -65,7 +65,7 @@ function AuthForm({ mode }: { mode: Mode }) {
 
       const userRole = normalizeRole(res.data.role)
       setSession({
-        user: { id: res.data.email, name: res.data.fullName, role: userRole },
+        user: { id: res.data.email, name: res.data.fullName, email: res.data.email, role: userRole },
         accessToken: res.data.token,
       })
       navigate(postLoginPath(userRole, (state as { returnTo?: unknown } | null)?.returnTo), { replace: true })
