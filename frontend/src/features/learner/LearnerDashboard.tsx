@@ -150,7 +150,11 @@ function StarRating({ value, onChange, readOnly = false }: { value: number; onCh
   )
 }
 
-function FeedbackModal({ session, onClose }: { session: FeedbackSession; onClose: () => void }) {
+function FeedbackModal({ session, onClose, onSubmitted }: {
+  session: FeedbackSession
+  onClose: () => void
+  onSubmitted: () => void
+}) {
   const readOnly = !!session.existing
   const [rating, setRating]       = useState(session.existing?.rating ?? 0)
   const [comment, setComment]     = useState(session.existing?.comment ?? '')
@@ -166,6 +170,7 @@ function FeedbackModal({ session, onClose }: { session: FeedbackSession; onClose
     try {
       await api.post(`/learner/sessions/${session.sessionId}/feedback`, { rating, comment })
       setSubmitted(true)
+      onSubmitted()
     } catch (err) {
       setError(axios.isAxiosError(err)
         ? (err.response?.data?.detail ?? err.response?.data?.message ?? 'Could not submit feedback. Please try again.')
@@ -371,6 +376,7 @@ export function LearnerDashboard() {
   const [summary,   setSummary]   = useState<DashboardSummary | null>(null)
   const [history,   setHistory]   = useState<HistorySession[]>([])
   const [cohorts,   setCohorts]   = useState<EnrolledCohort[]>([])
+  const [feedbackSubmittedIds, setFeedbackSubmittedIds] = useState<Set<number>>(new Set())
   const [feedbackSession, setFeedbackSession] = useState<FeedbackSession | null>(null)
   const [materialsSession, setMaterialsSession] = useState<{ title: string; materials: SessionMaterial[] } | null>(null)
   const [certificateSession, setCertificateSession] = useState<CertificateSession | null>(null)
@@ -400,11 +406,14 @@ export function LearnerDashboard() {
       api.get<{ data: DashboardSummary }>('/learner/dashboard',        { signal }),
       api.get<{ data: HistorySession[] }>('/learner/sessions/history', { signal }),
       api.get<{ data: EnrolledCohort[] }>('/learner/my-cohorts',       { signal }),
+      api.get<{ data: number[] }>('/learner/feedback/session-ids',      { signal })
+        .catch(() => ({ data: { data: [] as number[] } })),
     ])
-      .then(([dashRes, histRes, cohortsRes]) => {
+      .then(([dashRes, histRes, cohortsRes, feedbackRes]) => {
         setSummary(dashRes.data.data)
         setHistory(histRes.data.data)
         setCohorts(cohortsRes.data.data)
+        setFeedbackSubmittedIds(new Set(feedbackRes.data.data))
         setPageState('ok')
       })
       .catch((err: unknown) => {
@@ -570,7 +579,9 @@ export function LearnerDashboard() {
                         venue: isOnline ? 'Online' : s.location?.name ?? s.venue ?? '',
                       })}
                     >
-                      {feedbackLoadingId === s.sessionId ? <Spinner label="Loading feedback" inline /> : 'Feedback'}
+                      {feedbackLoadingId === s.sessionId
+                        ? <Spinner label="Loading feedback" inline />
+                        : feedbackSubmittedIds.has(s.sessionId) ? 'View Feedback' : 'Give Feedback'}
                     </button>
                     {s.status === 'COMPLETED' && (
                       <button
@@ -618,7 +629,9 @@ export function LearnerDashboard() {
                       venue: t.venue,
                     })}
                   >
-                    {feedbackLoadingId === t.id ? <Spinner label="Loading feedback" inline /> : 'Feedback'}
+                    {feedbackLoadingId === t.id
+                      ? <Spinner label="Loading feedback" inline />
+                      : feedbackSubmittedIds.has(t.id) ? 'View Feedback' : 'Give Feedback'}
                   </button>
                 </div>
               </article>
@@ -712,6 +725,7 @@ export function LearnerDashboard() {
         <FeedbackModal
           session={feedbackSession}
           onClose={() => setFeedbackSession(null)}
+          onSubmitted={() => setFeedbackSubmittedIds(previous => new Set(previous).add(feedbackSession.sessionId))}
         />
       )}
       {materialsSession && (

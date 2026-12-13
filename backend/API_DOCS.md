@@ -355,6 +355,19 @@ Authorization: Bearer <token>
 { "message": "Feedback fetched successfully", "data": { "rating": 5, "comment": "The practical exercises were useful." } }
 ```
 
+### List sessions with submitted feedback
+
+Returns session IDs for which the signed-in learner has submitted feedback.
+
+```http
+GET /api/learner/feedback/session-ids
+Authorization: Bearer <token>
+```
+
+```json
+{ "message": "Submitted feedback sessions loaded", "data": [12, 18] }
+```
+
 ---
 
 ### My enrolled cohorts
@@ -568,6 +581,7 @@ learners always have a live code to scan.
 | `POST` | `/api/learner/sessions/{sessionId}/enroll` | LEARNER | Enroll in a single session |
 | `POST` | `/api/learner/sessions/{sessionId}/feedback` | LEARNER | Submit one session rating and comment |
 | `GET` | `/api/learner/sessions/{sessionId}/feedback` | LEARNER | View own session feedback |
+| `GET` | `/api/learner/feedback/session-ids` | LEARNER | List own sessions with submitted feedback |
 | `GET` | `/api/learner/my-courses` | LEARNER | My enrolled cohorts |
 | `GET` | `/api/learner/sessions` | LEARNER | All my enrolled sessions |
 | `GET` | `/api/learner/sessions/upcoming` | LEARNER | My upcoming sessions |

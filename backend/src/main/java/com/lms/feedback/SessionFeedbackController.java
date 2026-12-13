@@ -4,6 +4,7 @@ import com.lms.auth.LmsUserDetails;
 import com.lms.common.ApiResponse;
 import com.lms.learner.EnrollmentRepository;
 import com.lms.session.TrainingSessionRepository;
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -30,6 +31,14 @@ public class SessionFeedbackController {
         this.feedback = feedback;
         this.enrollments = enrollments;
         this.sessions = sessions;
+    }
+
+    @GetMapping("/api/learner/feedback/session-ids")
+    @Transactional(readOnly = true)
+    public ApiResponse<List<Long>> submittedSessionIds(
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        List<Long> data = feedback.findSubmittedSessionIdsByLearnerId(principal.getAccount().getId());
+        return ApiResponse.of("Submitted feedback sessions loaded", data);
     }
 
     @GetMapping("/api/learner/sessions/{sessionId}/feedback")
