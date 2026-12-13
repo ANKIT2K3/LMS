@@ -111,6 +111,7 @@ Sessions are self-contained. `cohort` is null for standalone sessions.
 ## Health Check
 
 ```
+GET /                    Auth: none
 GET /api/health          Auth: none
 ```
 

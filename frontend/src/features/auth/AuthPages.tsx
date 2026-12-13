@@ -3,6 +3,7 @@ import axios from 'axios'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { paths, postLoginPath, type Role } from '@/app/paths'
 import { useAuth } from '@/features/auth/AuthContext'
+import { api } from '@/services/api'
 import { Button, Card, CardBody, Input } from '@/components/ui'
 import './auth.css'
 
@@ -60,7 +61,7 @@ function AuthForm({ mode }: { mode: Mode }) {
             }
           : { email, password, role: role.toUpperCase() }
 
-      const res = await axios.post<AuthResponse>(`/api/auth/${mode === 'register' ? 'register' : 'login'}`, payload)
+      const res = await api.post<AuthResponse>(`/auth/${mode === 'register' ? 'register' : 'login'}`, payload)
 
       const userRole = normalizeRole(res.data.role)
       setSession({

@@ -23,10 +23,12 @@ Use the existing frontend `/auth/login` page for both roles. The Auth team can i
 The backend uses Flyway to create the PostgreSQL schema and load reference data at startup. It connects to `localhost:5433/lms_db` by default. Use `SPRING_DATASOURCE_URL` to point it at another PostgreSQL database, and set `DB_USERNAME` if your database user differs from `postgres`.
 
 1. Create an empty database owned by the application user. With the default local settings, run `createdb -h localhost -p 5433 -U postgres lms_db`.
-2. Set `DB_PASSWORD` in your environment to that user's PostgreSQL password.
-3. From the `backend` directory, run `./mvnw.cmd spring-boot:run` in PowerShell or `./mvnw spring-boot:run` in a Unix shell.
+2. Set `DB_PASSWORD` in your environment to that user's PostgreSQL password when starting Maven directly; the local Windows launcher sets it for you.
+3. From the `backend` directory, run `.\run-local.bat` in Command Prompt or PowerShell to set the local database password, request administrator permission, stop any process listening on port 8081, and start the app. This force-stops any service using that port. Alternatively, run `.\mvnw.cmd spring-boot:run` in PowerShell or `./mvnw spring-boot:run` in a Unix shell.
 
 ## Health check
+
+Open [the backend root](http://localhost:8081/) to confirm the backend is reachable. It returns HTTP `200` with `{"message":"Backend is reachable","data":"UP"}`.
 
 Send an unauthenticated `GET /api/health` to check that Spring Boot is responding. The endpoint returns HTTP `200` with `{"status":"UP"}` and checks HTTP availability. [Local health endpoint](http://localhost:8081/api/health)
 

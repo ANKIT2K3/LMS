@@ -1,6 +1,9 @@
 import axios from 'axios'
 
-const baseURL = import.meta.env.VITE_API_BASE_URL?.trim() || '/api'
+const baseURL = import.meta.env.VITE_API_BASE_URL?.trim()
+if (!baseURL) {
+  throw new Error('VITE_API_BASE_URL must be configured with the backend API URL')
+}
 const injectedTokens = new WeakMap<object, string>()
 let accessToken: string | null = null
 let onUnauthorized: (() => void) | undefined

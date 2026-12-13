@@ -1,8 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Role } from '@/app/paths'
-import { onApiUnauthorized, setApiAccessToken } from '@/services/api'
-import axios from 'axios'
+import { api, onApiUnauthorized, setApiAccessToken } from '@/services/api'
 
 export interface AuthUser {
   id: string
@@ -107,8 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (creds) {
       setPreviewReady(false)
       console.log('[AuthContext] setPreviewRole — firing login for', role)
-      axios
-        .post<{ token: string; email: string; fullName: string; role: string }>('/api/auth/login', creds)
+      api
+        .post<{ token: string; email: string; fullName: string; role: string }>('/auth/login', creds)
         .then(res => {
           const token = res.data.token
           console.log('[AuthContext] login success — token:', token.slice(0, 20) + '…')
