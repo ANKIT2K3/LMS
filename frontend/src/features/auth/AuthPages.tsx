@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { paths, postLoginPath, type Role } from '@/app/paths'
 import { useAuth } from '@/features/auth/AuthContext'
 import { api } from '@/services/api'
-import { Button, Card, CardBody, Input } from '@/components/ui'
+import { Button, Card, CardBody, Input, Spinner } from '@/components/ui'
 import './auth.css'
 
 type Mode = 'login' | 'register' | 'reset'
@@ -126,7 +126,7 @@ function AuthForm({ mode }: { mode: Mode }) {
           )}
 
           {mode === 'login' && <Link className="auth-form__recovery" to={paths.forgotPassword} state={state}>Forgot password?</Link>}
-          <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : submit}</Button>
+          <Button type="submit" disabled={busy}>{busy ? <Spinner label="Please wait" inline /> : submit}</Button>
           <p className="auth-form__notice" role="status">
             {error && <span className="auth-form__error">{error}</span>}
             {!error && notice}

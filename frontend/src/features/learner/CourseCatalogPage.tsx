@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { ChevronDown, MapPin, X } from "lucide-react";
+import { Spinner } from "@/components/ui";
 import { api } from "@/services/api";
 import { fetchCourses, type Course } from "@/services/courseService";
 import { CourseCard, titleCase } from "./CourseCard";
@@ -199,7 +200,9 @@ export function CourseCatalogPage() {
             : "Failed to load courses"
         );
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
     api
       .get<{ message: string; data: { courseId: number }[] }>("/learner/my-courses", {
@@ -288,7 +291,7 @@ export function CourseCatalogPage() {
         </div>
       </div>
 
-      {loading && <p className="catalog__empty">Loading courses…</p>}
+      {loading && <div className="catalog__empty"><Spinner label="Loading courses" /></div>}
       {error && <p className="catalog__empty catalog__empty--error">{error}</p>}
       {enrollmentError && (
         <p className="catalog__empty catalog__empty--error">
@@ -296,9 +299,9 @@ export function CourseCatalogPage() {
         </p>
       )}
       {enrolled !== "all" && enrollmentLoading && (
-        <p className="catalog__empty">Loading enrollment status…</p>
+        <div className="catalog__empty"><Spinner label="Loading enrollment status" /></div>
       )}
-      {!loading && !error && filtered.length === 0 && (
+      {!loading && !error && !enrollmentError && (enrolled === "all" || !enrollmentLoading) && filtered.length === 0 && (
         <p className="catalog__empty">No courses match your filters.</p>
       )}
 

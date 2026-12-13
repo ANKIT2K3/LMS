@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { paths } from '@/app/paths'
 import { useAuth } from '@/features/auth/AuthContext'
 import { api } from '@/services/api'
-import { Badge, Button, Card, CardBody, CardHeader, Modal } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Modal, Spinner } from '@/components/ui'
 
 import './dashboard.css'
 
@@ -219,7 +219,7 @@ function FeedbackModal({ session, onClose }: { session: FeedbackSession; onClose
           disabled={rating === 0 || !comment.trim() || saving}
           className="fb-submit"
         >
-          {saving ? 'Submitting…' : 'Submit feedback'}
+          {saving ? <Spinner label="Submitting feedback" inline /> : 'Submit feedback'}
         </Button>}
       </form>
     </Modal>
@@ -428,7 +428,7 @@ export function LearnerDashboard() {
           <h1>My trainings</h1>
           <p>Your progress, history and certificates in one place.</p>
         </header>
-        <p className="my-trainings__empty">Loading your trainings…</p>
+        <Spinner label="Loading your trainings" />
       </div>
     )
   }
@@ -570,7 +570,7 @@ export function LearnerDashboard() {
                         venue: isOnline ? 'Online' : s.location?.name ?? s.venue ?? '',
                       })}
                     >
-                      {feedbackLoadingId === s.sessionId ? 'Loading…' : 'Feedback'}
+                      {feedbackLoadingId === s.sessionId ? <Spinner label="Loading feedback" inline /> : 'Feedback'}
                     </button>
                     {s.status === 'COMPLETED' && (
                       <button
@@ -618,7 +618,7 @@ export function LearnerDashboard() {
                       venue: t.venue,
                     })}
                   >
-                    {feedbackLoadingId === t.id ? 'Loading…' : 'Feedback'}
+                    {feedbackLoadingId === t.id ? <Spinner label="Loading feedback" inline /> : 'Feedback'}
                   </button>
                 </div>
               </article>

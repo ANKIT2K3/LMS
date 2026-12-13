@@ -13,6 +13,7 @@ import {
   Video,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { Spinner } from '@/components/ui'
 import './event-detail.css'
 
 interface TrainerInfo {
@@ -208,7 +209,7 @@ export function EventDetailPage() {
   if (state.status === 'loading') {
     return (
       <main className="event-detail">
-        <p className="event-detail__feedback">Loading event…</p>
+        <Spinner label="Loading event" />
       </main>
     )
   }
@@ -303,7 +304,7 @@ export function EventDetailPage() {
               onClick={handleEnroll}
               disabled={registered || enrolling}
             >
-              {registered ? "You're registered" : enrolling ? 'Registering…' : 'Register for event'}
+              {registered ? "You're registered" : enrolling ? <Spinner label="Registering" inline /> : 'Register for event'}
               {registered && <CheckCircle2 size={16} />}
             </button>
             {enrollError && <p className="event-detail__error" role="alert">{enrollError}</p>}

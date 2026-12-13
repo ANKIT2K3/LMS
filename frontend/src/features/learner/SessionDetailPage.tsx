@@ -13,6 +13,7 @@ import {
   Video,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { Spinner } from '@/components/ui'
 import { paths } from '@/app/paths'
 import './event-detail.css'
 
@@ -184,7 +185,7 @@ export function SessionDetailPage() {
   if (state.status === 'loading') {
     return (
       <main className="event-detail">
-        <p className="event-detail__feedback">Loading session…</p>
+        <Spinner label="Loading session" />
       </main>
     )
   }
