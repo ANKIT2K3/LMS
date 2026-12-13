@@ -5,6 +5,7 @@ import axios from 'axios'
 
 import { api } from '@/services/api'
 import { paths } from '@/app/paths'
+import { Spinner } from '@/components/ui'
 import './learningtracks.css'
 import './course-detail.css'
 
@@ -128,7 +129,7 @@ export function LearningTrackDetailPage() {
           <ArrowLeft size={17} aria-hidden="true" />
           Back to tracks
         </Link>
-        <p className="learning-track-detail__not-found">Loading…</p>
+        <Spinner label="Loading track" />
       </div>
     )
   }
@@ -203,7 +204,7 @@ export function LearningTrackDetailPage() {
               style={{ borderColor: 'rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.12)', color: '#fff' }}
             >
               <PlayCircle size={12} aria-hidden="true" />
-              {enrolling ? 'Enrolling…' : 'Enroll in track'}
+              {enrolling ? <Spinner label="Enrolling" inline /> : 'Enroll in track'}
             </button>
           )}
           {enrollMsg && (

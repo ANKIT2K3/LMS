@@ -5,7 +5,7 @@ import { Search } from 'lucide-react'
 import { paths } from '@/app/paths'
 import { api } from '@/services/api'
 import type { TrainingMode } from '@/services/eventService'
-import { Badge, ButtonLink, Card, CardBody, CardHeader } from '@/components/ui'
+import { Badge, ButtonLink, Card, CardBody, CardHeader, Spinner } from '@/components/ui'
 
 import './my-learning.css'
 
@@ -192,9 +192,7 @@ export function MyLearningPage() {
       </header>
 
       {pageState === 'loading' && (
-        <p className="my-learning__empty" style={{ paddingBlock: 'var(--space-8)' }}>
-          Loading your sessions…
-        </p>
+        <Spinner label="Loading your sessions" />
       )}
 
       {pageState === 'error' && (

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { ChevronDown, ChevronLeft, ChevronRight, MapPin, X } from "lucide-react";
+import { Spinner } from "@/components/ui";
 import { api } from "@/services/api";
 import {
   fetchEvents,
@@ -355,6 +356,7 @@ export function EventCatalogPage() {
   const [search,   setSearch]   = useState("");
   const [enrolled,        setEnrolled]        = useState<EnrolledFilter>("all");
   const [enrolledIds,     setEnrolledIds]     = useState<Set<number>>(new Set());
+  const [enrollmentLoading, setEnrollmentLoading] = useState(true);
   const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
 
   function handleModeChange(m: ModeFilter) {
@@ -376,7 +378,9 @@ export function EventCatalogPage() {
           ? `Failed to load events (${e.response?.status ?? "network error"})`
           : "Failed to load events");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
   }, []);
 
@@ -384,6 +388,7 @@ export function EventCatalogPage() {
   useEffect(() => {
     if (!previewReady) return;
     const controller = new AbortController();
+    setEnrollmentLoading(true);
     api.get<{ message: string; data: { sessionId: number }[] }>("/learner/events", {
       signal: controller.signal,
     })
@@ -394,6 +399,9 @@ export function EventCatalogPage() {
         setEnrollmentError(axios.isAxiosError(e)
           ? `Failed to load enrollment status (${e.response?.status ?? "network error"})`
           : "Failed to load enrollment status");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setEnrollmentLoading(false);
       });
     return () => controller.abort();
   }, [previewReady]);
@@ -510,12 +518,15 @@ export function EventCatalogPage() {
         </div>
       )}
 
-      {loading  && <p className="catalog__empty">Loading events…</p>}
+      {loading  && <div className="catalog__empty"><Spinner label="Loading events" /></div>}
       {error    && <p className="catalog__empty catalog__empty--error">{error}</p>}
       {enrollmentError && (
         <p className="catalog__empty catalog__empty--error">
           {enrollmentError}. Enrolled filter may be inaccurate.
         </p>
+      )}
+      {enrolled !== "all" && enrollmentLoading && (
+        <div className="catalog__empty"><Spinner label="Loading enrollment status" /></div>
       )}
 
       {/* Calendar view — cohort sessions + standalone events */}
@@ -526,7 +537,10 @@ export function EventCatalogPage() {
       {/* List view — standalone events only */}
       {!loading && !error && view === "list" && (
         <>
-          {filtered.length === 0 && <p className="catalog__empty">No events match your filters.</p>}
+          {filtered.length === 0 && enrolled === "all" && <p className="catalog__empty">No events match your filters.</p>}
+          {filtered.length === 0 && enrolled !== "all" && !enrollmentLoading && !enrollmentError && (
+            <p className="catalog__empty">No events match your filters.</p>
+          )}
           <div className="catalog__grid">
             {filtered.map(event => <EventCard key={event.eventId} event={event} />)}
           </div>

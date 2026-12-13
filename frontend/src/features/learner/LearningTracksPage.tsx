@@ -5,6 +5,7 @@ import { ChevronDown, MapPin, X } from 'lucide-react'
 
 import { api } from '@/services/api'
 import { paths } from '@/app/paths'
+import { Spinner } from '@/components/ui'
 import './learningtracks.css'
 import './catalog.css'
 
@@ -224,7 +225,9 @@ export function LearningTracksPage() {
         if (axios.isCancel(e)) return
         setError('Failed to load learning tracks.')
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false)
+      })
 
     return () => ctrl.abort()
   }, [])
@@ -303,7 +306,7 @@ export function LearningTracksPage() {
         </div>
       </div>
 
-      {loading && <p className="catalog__empty">Loading tracks…</p>}
+      {loading && <div className="catalog__empty"><Spinner label="Loading tracks" /></div>}
       {error   && <p className="catalog__empty catalog__empty--error">{error}</p>}
       {!loading && !error && filtered.length === 0 && (
         <p className="catalog__empty">No tracks match your filters.</p>

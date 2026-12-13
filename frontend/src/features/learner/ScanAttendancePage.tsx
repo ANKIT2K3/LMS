@@ -3,6 +3,7 @@ import axios from "axios";
 import { CalendarCheck, Camera, CheckCircle2, Clock, QrCode, ScanLine, ShieldCheck } from "lucide-react";
 import type { Html5Qrcode } from "html5-qrcode";
 import { useAuth } from "@/features/auth/AuthContext";
+import { Spinner } from "@/components/ui";
 import {
   attendanceError,
   fetchAttendanceHistory,
@@ -350,7 +351,7 @@ export function ScanAttendancePage() {
               )}
             </div>
 
-            {!history && <p className="scan-history__empty">Loading attendance…</p>}
+            {!history && <Spinner label="Loading attendance" />}
 
             {history && history.records.length === 0 && (
               <p className="scan-history__empty">
