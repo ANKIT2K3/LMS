@@ -47,7 +47,7 @@ function BrandPanel() {
     <aside className="auth-brand" aria-label="LearnTrack introduction">
       <div className="auth-brand__glow" aria-hidden="true" />
       <div className="auth-brand__grid" aria-hidden="true" />
-      <Link to={paths.login} className="auth-wordmark">LearnTrack<span aria-hidden="true" /></Link>
+      <Link to={paths.login} className="auth-wordmark">LMS<span aria-hidden="true" /></Link>
       <div className="auth-brand__body">
         <p className="auth-brand__pill"><span />Learning management workspace</p>
         <h1>Every learning moment,<br /><span>verified and visible.</span></h1>
@@ -61,7 +61,7 @@ function BrandPanel() {
           ))}
         </ul>
       </div>
-      <p className="auth-brand__footer">LearnTrack · Learning, made clear</p>
+      <p className="auth-brand__footer">LMS · Learning, made clear</p>
     </aside>
 
   )
@@ -117,7 +117,7 @@ function AuthForm({ mode }: { mode: Mode }) {
     <AuthShell>
       <main className="auth-main" id="main-content">
         <section className="auth-panel" aria-labelledby="auth-title">
-          <Link to={paths.login} className="auth-wordmark auth-wordmark--mobile">LearnTrack<span aria-hidden="true" /></Link>
+          <Link to={paths.login} className="auth-wordmark auth-wordmark--mobile">LMS<span aria-hidden="true" /></Link>
           {mode !== 'reset' && (
             <div className="auth-tabs" aria-label="Authentication">
               <Link to={paths.login} aria-current={!isRegister ? 'page' : undefined} className={!isRegister ? 'is-active' : ''}>Sign in</Link>
@@ -141,7 +141,7 @@ function AuthForm({ mode }: { mode: Mode }) {
             {error && <p className="auth-error" role="alert"><AlertCircle size={17} />{error}</p>}
             <button type="submit" className="auth-submit" disabled={loading}>{loading && <LoaderCircle size={18} className="auth-spinner" />}{loading ? (isRegister ? 'Creating account…' : 'Signing in…') : mode === 'reset' ? 'Send reset link' : isRegister ? 'Create account' : 'Sign in'}{!loading && <ArrowRight size={18} />}</button>
           </form>
-          {mode === 'login' && <p className="auth-switch">New to LearnTrack? <Link to={paths.register} state={location.state}>Create an account</Link></p>}
+          {mode === 'login' && <p className="auth-switch">New to LMS? <Link to={paths.register} state={location.state}>Create an account</Link></p>}
           {isRegister && <p className="auth-switch">Already have an account? <Link to={paths.login} state={location.state}>Sign in</Link></p>}
           {mode === 'reset' && <p className="auth-switch"><Link to={paths.login}>Back to sign in</Link></p>}
         </section>
