@@ -1,0 +1,12 @@
+
+.trainer-create-session { display: grid; gap: 16px; }
+.trainer-create-session label { display: grid; gap: 7px; color: var(--text-primary, #1f2937); font-size: 14px; font-weight: 600; }
+.trainer-create-session input,
+.trainer-create-session select { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--border-color, #d1d5db); border-radius: 8px; background: var(--surface, #fff); color: inherit; font: inherit; font-weight: 400; box-sizing: border-box; }
+.trainer-create-session__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.trainer-create-session__error { margin: 0; padding: 11px 13px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 14px; }
+.trainer-create-session__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.trainer-sessions-page__header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.trainer-sessions-page__header > div { min-width: 0; }
+.trainer-create-session button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+@media (max-width: 640px) { .trainer-create-session__grid { grid-template-columns: 1fr; } .trainer-sessions-page__header { align-items: flex-start; flex-direction: column; } }

@@ -32,6 +32,8 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     @EntityGraph(attributePaths = {"location"})
     Optional<TrainingSession> findByIdAndTrainerIdAndCourseIsNull(Long id, Long trainerId);
 
+    void delete(TrainingSession session);
+
     @Query("""
             SELECT new com.lms.session.SessionStatusCount(s.status, COUNT(s))
             FROM TrainingSession s WHERE s.course IS NULL AND s.trainerId = :trainerId GROUP BY s.status

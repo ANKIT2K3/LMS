@@ -16,6 +16,8 @@ import com.lms.course.TrainingMode;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.location.LocationRepository;
 import com.lms.course.CourseContentRepository;
+import com.lms.enrollment.EnrollmentRepository;
+import com.lms.session.TrainingSessionRepository;
 
 /** Cohort (courses table) management. */
 @Service
@@ -25,11 +27,18 @@ public class TrainerCourseService {
     private final LocationRepository locations;
     private final CourseContentRepository contents;
 
-    public TrainerCourseService(CourseRepository courses, CourseAccess access, LocationRepository locations,CourseContentRepository contents) {
+    private final TrainingSessionRepository sessions;
+    private final EnrollmentRepository enrollments;
+
+    public TrainerCourseService(CourseRepository courses, CourseAccess access, LocationRepository locations,
+                                CourseContentRepository contents, TrainingSessionRepository sessions,
+                                EnrollmentRepository enrollments) {
         this.courses = courses;
         this.access = access;
         this.locations = locations;
         this.contents = contents;
+        this.sessions = sessions;
+        this.enrollments = enrollments;
     }
 
     @Transactional
@@ -77,6 +86,17 @@ public class TrainerCourseService {
         Course course = access.requireEditable(trainer, courseId);
         course.setProgressStatus(status);
         return CourseResponse.from(courses.saveAndFlush(course));
+    }
+
+     @Transactional
+    public void delete(UserAccount trainer, Long courseId) {
+        Course course = access.requireOwned(trainer, courseId);
+        if (sessions.countByCourse_Id(courseId) > 0 || contents.countByCourse_Id(courseId) > 0
+                || enrollments.countByCourse_Id(courseId) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cohorts with sessions, content or learners cannot be deleted. Archive it instead.");
+        }
+        courses.delete(course);
     }
 
     private void apply(Course course, CourseRequest r) {

@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -85,5 +86,15 @@ public class TrainerSessionController {
     @PostMapping("/sessions/{sessionId}/start")
     public SessionResponse start(@PathVariable Long sessionId, Authentication authentication) {
      return service.start(currentTrainer.require(authentication), sessionId);
+    }
+        @GetMapping("/sessions/{sessionId}")
+    public SessionResponse get(@PathVariable Long sessionId, Authentication authentication) {
+        return service.get(currentTrainer.require(authentication), sessionId);
+    }
+
+    @DeleteMapping("/sessions/{sessionId}")
+    public ResponseEntity<Void> delete(@PathVariable Long sessionId, Authentication authentication) {
+        service.delete(currentTrainer.require(authentication), sessionId);
+        return ResponseEntity.noContent().build();
     }
 }

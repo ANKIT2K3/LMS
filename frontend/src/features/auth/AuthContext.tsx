@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => onApiUnauthorized(signOut), [signOut])
 
   const previewUser: AuthUser | null = import.meta.env.DEV && previewRole
-    ? { id: `preview-${previewRole}`, name: previewRole === 'trainer' ? 'Rahul Verma' : 'Samarth', role: previewRole }
+    ? { id: `preview-${previewRole}`, name: previewRole === 'trainer' ? 'Trainer Preview' : 'Learner Preview', role: previewRole }
     : null
 
   return (

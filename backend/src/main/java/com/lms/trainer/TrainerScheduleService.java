@@ -4,24 +4,24 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.ArrayList;
-import java.util.Collections;
-import com.lms.session.SessionScope;
 
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
 import com.lms.course.TrainingMode;
+import com.lms.enrollment.EnrollmentRepository;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.location.Location;
 import com.lms.location.LocationRepository;
 import com.lms.session.SessionResponse;
+import com.lms.session.SessionScope;
 import com.lms.session.SessionStatus;
 import com.lms.session.TrainingSession;
 import com.lms.session.TrainingSessionRepository;
@@ -33,12 +33,14 @@ public class TrainerScheduleService {
     private final TrainingSessionRepository sessions;
     private final CourseAccess access;
     private final LocationRepository locations;
+        private final EnrollmentRepository enrollments;
 
     public TrainerScheduleService(TrainingSessionRepository sessions, CourseAccess access,
-                                  LocationRepository locations) {
+                                  LocationRepository locations, EnrollmentRepository enrollments) {
         this.sessions = sessions;
         this.access = access;
         this.locations = locations;
+        this.enrollments = enrollments;
     }
 
     // ---------- cohort sessions ----------
@@ -119,6 +121,28 @@ public class TrainerScheduleService {
         session.setStatus(SessionStatus.CANCELLED);
         session.setCancelReason(reason.trim());
         return SessionResponse.from(sessions.saveAndFlush(session));
+    }
+
+        /** Any session or event assigned to this trainer. */
+    @Transactional(readOnly = true)
+    public SessionResponse get(UserAccount trainer, Long sessionId) {
+        return SessionResponse.from(find(trainer, sessionId));
+    }
+
+    /** Only scheduled cohort sessions with no learner records can be deleted; others must be cancelled. */
+    @Transactional
+    public void delete(UserAccount trainer, Long sessionId) {
+        TrainingSession session = find(trainer, sessionId);
+        if (session.getCourse() == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Events cannot be deleted by trainers");
+        }
+        if (session.getStatus() != SessionStatus.SCHEDULED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled sessions can be deleted; cancel it instead");
+        }
+        if (enrollments.countBySession_Id(sessionId) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This session has learner records; cancel it instead");
+        }
+        sessions.delete(session);
     }
 
     @Transactional

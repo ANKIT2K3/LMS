@@ -28,6 +28,8 @@ public interface CourseRepository extends Repository<Course, Long> {
     @EntityGraph(attributePaths = {"trainer", "location"})
     List<Course> findByTrainer_IdOrderByCreatedAtDescIdDesc(Long trainerId);
 
+        void delete(Course course);
+
     @EntityGraph(attributePaths = {"trainer", "location"})
     List<Course> findByTrainer_IdAndStatusOrderByCreatedAtDescIdDesc(Long trainerId, CourseStatus status);
 
@@ -65,4 +67,5 @@ Page<Course> searchPublished(@Param("searchPattern") String searchPattern, Pagea
         """)
 Page<Course> searchPublishedByMode(@Param("mode") TrainingMode mode,
                                    @Param("searchPattern") String searchPattern, Pageable pageable);
+
 }

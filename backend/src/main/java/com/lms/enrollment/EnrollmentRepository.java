@@ -12,6 +12,7 @@ public interface EnrollmentRepository extends Repository<Enrollment, Long> {
     Enrollment saveAndFlush(Enrollment enrollment);
 
     void delete(Enrollment enrollment);
+    long countByCourse_Id(Long courseId);
 
     /** An enrollment in one of the trainer's cohorts OR in one of the trainer's events. */
     @EntityGraph(attributePaths = {"course", "session", "learner"})
