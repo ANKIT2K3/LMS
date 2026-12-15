@@ -3,10 +3,11 @@ package com.lms.session;
 import java.time.Instant;
 
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -18,15 +19,15 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
-/** A resource link shared on one session (cohort session or event). */
+/** A document, slide deck, video or link shared on one session (learner team's session_materials table). */
 @Entity
 @Getter
 @Setter
-@Table(name = "session_contents")
-public class SessionContent {
+@Table(name = "session_materials")
+public class SessionMaterial {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "content_id")
+    @Column(name = "material_id")
     @Setter(AccessLevel.NONE)
     private Long id;
 
@@ -37,27 +38,24 @@ public class SessionContent {
     @Column(nullable = false, length = 200)
     private String title;
 
-    @Column(name = "content_url", nullable = false, length = 1000)
-    private String contentUrl;
+    @Column(name = "material_url", nullable = false, length = 500)
+    private String materialUrl;
 
-    @Column(name = "duration_minutes")
-    private Integer durationMinutes;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "material_type", nullable = false, length = 20)
+    private MaterialType materialType;
 
-    @Column(name = "sequence_no", nullable = false)
-    private Integer sequenceNo;
+    @Column(name = "sort_order", nullable = false)
+    private Integer sortOrder;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
-    protected SessionContent() {
+    protected SessionMaterial() {
     }
 
-    public static SessionContent create() {
-        return new SessionContent();
+    public static SessionMaterial create() {
+        return new SessionMaterial();
     }
 }

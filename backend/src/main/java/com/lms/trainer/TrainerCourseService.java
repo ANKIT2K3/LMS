@@ -9,14 +9,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.lms.auth.UserAccount;
 import com.lms.course.Course;
+import com.lms.course.CourseContentRepository;
 import com.lms.course.CourseRepository;
 import com.lms.course.CourseResponse;
 import com.lms.course.CourseStatus;
 import com.lms.course.TrainingMode;
+import com.lms.enrollment.EnrollmentRepository;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.location.LocationRepository;
-import com.lms.course.CourseContentRepository;
-import com.lms.enrollment.EnrollmentRepository;
 import com.lms.session.TrainingSessionRepository;
 
 /** Cohort (courses table) management. */
@@ -71,6 +71,10 @@ public class TrainerCourseService {
         if (modeChanged && contents.countByCourse_Id(courseId) > 0) {
         throw new ResponseStatusException(HttpStatus.CONFLICT,"Remove the cohort's recorded content before changing its training mode");
 }
+        if (modeChanged && sessions.countByCourse_Id(courseId) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Delete or move the cohort's sessions before changing its training mode");
+        }
         apply(course, request);
         return CourseResponse.from(courses.saveAndFlush(course));
     }

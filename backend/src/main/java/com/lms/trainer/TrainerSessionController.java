@@ -97,4 +97,12 @@ public class TrainerSessionController {
         service.delete(currentTrainer.require(authentication), sessionId);
         return ResponseEntity.noContent().build();
     }
+
+    /** Create a standalone event (a session that belongs to no cohort). Same body as a cohort session. */
+    @PostMapping("/events")
+    public ResponseEntity<SessionResponse> createEvent(@Valid @RequestBody SessionRequest request,
+                                                       Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createEvent(currentTrainer.require(authentication), request));
+    }
 }

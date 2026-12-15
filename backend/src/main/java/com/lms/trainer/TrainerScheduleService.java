@@ -56,6 +56,17 @@ public class TrainerScheduleService {
         apply(session, course, trainer, r, 0L);
         return SessionResponse.from(sessions.saveAndFlush(session));
     }
+        /** A standalone session: no cohort, owned by the trainer who creates it. */
+    @Transactional
+    public SessionResponse createEvent(UserAccount trainer, SessionRequest r) {
+        TrainingSession session = TrainingSession.create();
+        session.setCourse(null);
+        session.setTrainerId(trainer.getId());
+        session.setStatus(SessionStatus.SCHEDULED);
+        session.setProgressStatus(ProgressStatus.NOT_STARTED);
+        apply(session, null, trainer, r, 0L);
+        return SessionResponse.from(sessions.saveAndFlush(session));
+    }
 
     @Transactional(readOnly = true)
     public List<SessionResponse> forCourse(UserAccount trainer, Long courseId) {
@@ -89,12 +100,9 @@ public class TrainerScheduleService {
     }
 
     /** Only cohort sessions can be edited; event details are not owned by trainers. */
-    @Transactional
+       @Transactional
     public SessionResponse update(UserAccount trainer, Long sessionId, SessionRequest r) {
         TrainingSession session = requireScheduled(trainer, sessionId);
-        if (session.getCourse() == null) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Event details cannot be edited by trainers");
-        }
         apply(session, session.getCourse(), trainer, r, session.getId());
         return SessionResponse.from(sessions.saveAndFlush(session));
     }
@@ -133,9 +141,6 @@ public class TrainerScheduleService {
     @Transactional
     public void delete(UserAccount trainer, Long sessionId) {
         TrainingSession session = find(trainer, sessionId);
-        if (session.getCourse() == null) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Events cannot be deleted by trainers");
-        }
         if (session.getStatus() != SessionStatus.SCHEDULED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled sessions can be deleted; cancel it instead");
         }
@@ -195,7 +200,26 @@ public class TrainerScheduleService {
                     "You already have a scheduled session that overlaps this time");
         }
 
-        TrainingMode mode = r.trainingMode() != null ? r.trainingMode() : course.getTrainingMode();
+        // A cohort session always uses its cohort's mode. Only a standalone event chooses its own.
+        TrainingMode mode;
+        if (course != null) {
+            mode = course.getTrainingMode();
+            if (r.trainingMode() != null && r.trainingMode() != mode) {
+                throw TrainerCourseService.badRequest(
+                        "A session in this cohort must be " + mode + ", the same as its cohort");
+            }
+        } else {
+            mode = r.trainingMode();
+            if (mode == null) {
+                throw TrainerCourseService.badRequest("trainingMode is required for a standalone event");
+            }
+        }
+        String title = r.title() != null && !r.title().isBlank() ? r.title().trim()
+                : (course != null ? course.getTitle() : null);
+        if (title == null) {
+            throw TrainerCourseService.badRequest("A title is required for a standalone event");
+        }
+
         Location location = null;
         String venue = null;
         String meetingLink = null;
@@ -209,7 +233,7 @@ public class TrainerScheduleService {
             meetingLink = r.meetingLink().trim();
         } else {
             Long locationId = r.locationId() != null ? r.locationId()
-                    : (course.getLocation() == null ? null : course.getLocation().getId());
+                    : (course != null && course.getLocation() != null ? course.getLocation().getId() : null);
             if (locationId != null) {
                 location = locations.findByIdAndActiveTrue(locationId).orElseThrow(
                         () -> TrainerCourseService.badRequest("Unknown or inactive locationId " + locationId));
@@ -226,7 +250,7 @@ public class TrainerScheduleService {
                 : BigDecimal.valueOf(Duration.between(start, end).toMinutes())
                         .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
 
-        session.setTitle(r.title() == null || r.title().isBlank() ? course.getTitle() : r.title().trim());
+        session.setTitle(title);
         session.setDescription(r.description() == null || r.description().isBlank() ? null : r.description().trim());
         session.setTrainingMode(mode);
         session.setLocation(location);

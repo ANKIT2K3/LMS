@@ -25,3 +25,23 @@
 .trainer-cohort-sessions small { color:var(--color-text-secondary); }
 .trainer-workflow-message--error { color:var(--color-danger-ink); }
 @media(max-width:650px) { .trainer-assign__search { flex-direction:column; } .trainer-assign__row { flex-wrap:wrap; } }
+
+/* Trainer feedback page */
+.trainer-feedback-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.trainer-feedback-tiles .ui-card__body, .trainer-feedback-tiles > * { min-width: 0; }
+.trainer-feedback-tiles span { display: block; font-size: 13px; color: var(--color-text-secondary); }
+.trainer-feedback-tiles strong { display: block; margin-top: 4px; font-size: 26px; }
+.trainer-feedback-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 10px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.trainer-feedback-row > span:first-child { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.trainer-feedback-row small { color: var(--color-text-secondary); font-size: 12px; }
+.trainer-feedback-row:hover, .trainer-feedback-row.is-selected { background: var(--color-surface-muted, #f3f6ee); }
+.trainer-feedback-score { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; min-width: 48px; justify-content: flex-end; }
+.trainer-feedback-bars { display: grid; gap: 8px; margin-bottom: 18px; }
+.trainer-feedback-bar { display: grid; grid-template-columns: 18px 1fr 32px; align-items: center; gap: 10px; font-size: 13px; }
+.trainer-feedback-bar > div { height: 10px; border-radius: 6px; background: var(--color-border); overflow: hidden; }
+.trainer-feedback-bar i { display: block; height: 100%; background: #86bc25; }
+.trainer-feedback-comment { padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.trainer-feedback-comment > div { display: flex; align-items: center; gap: 10px; }
+.trainer-feedback-comment small { color: var(--color-text-secondary); }
+.trainer-feedback-comment p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 650px) { .trainer-feedback-tiles { grid-template-columns: 1fr; } }

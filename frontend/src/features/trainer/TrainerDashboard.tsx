@@ -140,47 +140,47 @@ function CreateSessionForm({ onCreated, onCancel }: { onCreated: () => void; onC
       const available = Array.isArray(data) ? data.filter(c => c.status !== 'ARCHIVED') : []
       setCourses(available)
       const firstCourse = available[0]
-      if (firstCourse) { setCourseId(String(firstCourse.id)); setMode(firstCourse.trainingMode === 'OFFLINE' ? 'OFFLINE' : 'ONLINE') }
+      if (firstCourse) setCourseId(String(firstCourse.id))
     }).catch(e => setError(errorText(e)))
   }, [])
-  const chooseCourse = (id: string) => {
-    setCourseId(id)
-    const course = courses.find(c => String(c.id) === id)
-    if (course) setMode(course.trainingMode === 'OFFLINE' ? 'OFFLINE' : 'ONLINE')
-  }
+  const chooseCourse = (id: string) => setCourseId(id)
+  // A session inside a cohort always uses the cohort's mode. Only a standalone event chooses its own.
+  const selectedCourse = courses.find(c => String(c.id) === courseId)
+  const effectiveMode: 'ONLINE' | 'OFFLINE' = selectedCourse ? (selectedCourse.trainingMode === 'OFFLINE' ? 'OFFLINE' : 'ONLINE') : mode
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError('')
-    if (!courseId || !title.trim() || !startAt || !endAt) { setError('Please complete all required fields.'); return }
-    if (mode === 'ONLINE' && !/^https?:\/\/\S+$/i.test(meetingLink.trim())) { setError('Enter a valid online meeting link starting with http:// or https://.'); return }
-    if (mode === 'OFFLINE' && !venue.trim()) { setError('Enter the venue for this offline session.'); return }
+    if (!title.trim() || !startAt || !endAt) { setError('Please complete all required fields.'); return }
+    if (effectiveMode === 'ONLINE' && !/^https?:\/\/\S+$/i.test(meetingLink.trim())) { setError('Enter a valid online meeting link starting with http:// or https://.'); return }
+    if (effectiveMode === 'OFFLINE' && !venue.trim()) { setError('Enter the venue for this offline session.'); return }
     const start = new Date(startAt); const end = new Date(endAt)
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) { setError('End time must be after start time.'); return }
     const seats = capacity.trim() ? Number(capacity) : null
     if (seats !== null && (!Number.isInteger(seats) || seats < 1)) { setError('Capacity must be a positive whole number.'); return }
     try {
       setLoading(true)
-      await api.post(`/trainer/courses/${courseId}/sessions`, {
-        title: title.trim(), description: description.trim() || null, trainingMode: mode,
-        venue: mode === 'OFFLINE' ? venue.trim() : null,
-        meetingLink: mode === 'ONLINE' ? meetingLink.trim() : null,
+      await api.post(courseId ? `/trainer/courses/${courseId}/sessions` : '/trainer/events', {
+        title: title.trim(), description: description.trim() || null,
+        ...(selectedCourse ? {} : { trainingMode: mode }),
+        venue: effectiveMode === 'OFFLINE' ? venue.trim() : null,
+        meetingLink: effectiveMode === 'ONLINE' ? meetingLink.trim() : null,
         startAt: start.toISOString(), endAt: end.toISOString(), capacity: seats,
       })
       onCreated()
     } catch (e) { setError(errorText(e)) }
     finally { setLoading(false) }
   }
-  return <Card><CardHeader title="Create new session" description="Schedule a training session for one of your cohorts." action={<div className="trainer-cohort-tags"><Link className="ui-button" to={`${paths.trainer}/cohorts`}>Create / list cohorts</Link><button type="button" className="ui-button ui-button--ghost" onClick={onCancel}><X size={16}/> Close</button></div>}/><CardBody>
+  return <Card><CardHeader title="Create new session" description="Schedule a session for one of your cohorts, or leave the cohort empty to create a standalone event." action={<div className="trainer-cohort-tags"><Link className="ui-button" to={`${paths.trainer}/cohorts`}>Create / list cohorts</Link><button type="button" className="ui-button ui-button--ghost" onClick={onCancel}><X size={16}/> Close</button></div>}/><CardBody>
     <form className="trainer-create-session" onSubmit={submit}>
-      <label><span>Cohort / assigned course *</span><select value={courseId} onChange={e => chooseCourse(e.target.value)} required><option value="">Select a cohort</option>{courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
+      <label><span>Cohort (optional)</span><select value={courseId} onChange={e => chooseCourse(e.target.value)}><option value="">No cohort - standalone event</option>{courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
       <label><span>Session title *</span><input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required placeholder="Enter session title"/></label>
       <label><span>Description</span><textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={5000} rows={3} placeholder="What will this session cover?"/></label>
-      <label><span>Session mode *</span><select value={mode} onChange={e => setMode(e.target.value as 'ONLINE' | 'OFFLINE')}><option value="ONLINE">Online</option><option value="OFFLINE">Offline</option></select></label>
-      {mode === 'ONLINE' ? <label><span>Meeting link *</span><input type="url" value={meetingLink} onChange={e => setMeetingLink(e.target.value)} required placeholder="https://meet.google.com/..."/></label> : <label><span>Venue *</span><input value={venue} onChange={e => setVenue(e.target.value)} maxLength={150} required placeholder="Building, room or training centre"/></label>}
+      {selectedCourse ? <label><span>Session mode</span><input value={effectiveMode === 'ONLINE' ? 'Online (set by the cohort)' : 'Offline (set by the cohort)'} readOnly disabled/></label> : <label><span>Session mode *</span><select value={mode} onChange={e => setMode(e.target.value as 'ONLINE' | 'OFFLINE')}><option value="ONLINE">Online</option><option value="OFFLINE">Offline</option></select></label>}
+      {effectiveMode === 'ONLINE' ? <label><span>Meeting link *</span><input type="url" value={meetingLink} onChange={e => setMeetingLink(e.target.value)} required placeholder="https://meet.google.com/..."/></label> : <label><span>Venue *</span><input value={venue} onChange={e => setVenue(e.target.value)} maxLength={150} required placeholder="Building, room or training centre"/></label>}
       <div className="trainer-create-session__grid"><label><span>Start date and time *</span><input type="datetime-local" value={startAt} onChange={e => setStartAt(e.target.value)} required/></label><label><span>End date and time *</span><input type="datetime-local" value={endAt} onChange={e => setEndAt(e.target.value)} required/></label></div>
       <label><span>Capacity</span><input type="number" min="1" step="1" value={capacity} onChange={e => setCapacity(e.target.value)}/></label>
       {error && <p className="trainer-create-session__error" role="alert">{error}</p>}
-      <div className="trainer-create-session__actions"><button type="button" className="ui-button" onClick={onCancel}>Cancel</button><button type="submit" className="ui-button ui-button--primary" disabled={loading || courses.length === 0}>{loading ? 'Creating…' : 'Create session'}</button></div>
-      {!courses.length && !error && <p className="trainer-dashboard__empty">No active cohorts are available. Create or publish a cohort first.</p>}
+      <div className="trainer-create-session__actions"><button type="button" className="ui-button" onClick={onCancel}>Cancel</button><button type="submit" className="ui-button ui-button--primary" disabled={loading}>{loading ? 'Creating…' : 'Create session'}</button></div>
+      {!courseId && <p className="trainer-dashboard__empty">No cohort selected: this will be created as a standalone event that is not linked to any cohort.</p>}
     </form>
   </CardBody></Card>
 }

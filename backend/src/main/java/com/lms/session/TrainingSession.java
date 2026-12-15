@@ -96,7 +96,7 @@ public class TrainingSession {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    @Column(name = "meeting_link", length = 1000)
+    @Column(name = "meeting_url", length = 1000)
     private String meetingLink;
 
     protected TrainingSession() {

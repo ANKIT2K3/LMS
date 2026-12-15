@@ -60,4 +60,33 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
                           @Param("end") Instant end, @Param("excludeId") Long excludeId);
 
     long countByCourse_Id(Long courseId);
+
+        Optional<TrainingSession> findById(Long id);
+
+    /** Completed sessions the learner attended: enrolled in the cohort (or event) and checked in. */
+    @EntityGraph(attributePaths = {"course"})
+    @Query("""
+            SELECT s FROM TrainingSession s
+            WHERE s.status = com.lms.session.SessionStatus.COMPLETED
+              AND (EXISTS (SELECT 1 FROM Enrollment e
+                           WHERE e.learner.id = :learnerId AND e.course = s.course
+                             AND e.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED)
+                OR EXISTS (SELECT 1 FROM Enrollment e2
+                           WHERE e2.learner.id = :learnerId AND e2.session = s
+                             AND e2.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED))
+            ORDER BY s.endAt DESC, s.id DESC
+            """)
+    List<TrainingSession> findFeedbackEligible(@Param("learnerId") Long learnerId);
+
+    @Query("""
+            SELECT COUNT(s) FROM TrainingSession s
+            WHERE s.id = :sessionId AND s.status = com.lms.session.SessionStatus.COMPLETED
+              AND (EXISTS (SELECT 1 FROM Enrollment e
+                           WHERE e.learner.id = :learnerId AND e.course = s.course
+                             AND e.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED)
+                OR EXISTS (SELECT 1 FROM Enrollment e2
+                           WHERE e2.learner.id = :learnerId AND e2.session = s
+                             AND e2.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED))
+            """)
+    long countFeedbackEligible(@Param("learnerId") Long learnerId, @Param("sessionId") Long sessionId);
 }
