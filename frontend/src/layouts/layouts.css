@@ -28,6 +28,10 @@
 .workspace-user__avatar { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; color: var(--color-on-primary); background: var(--color-primary); font-weight: var(--weight-bold); }
 .workspace-user strong { color: var(--color-surface); font-weight: var(--weight-semibold); }
 .workspace-user p { font-size: var(--text-meta); }
+/* The user block opens the profile page */
+.workspace-user--link { margin: 0 -0.5rem; padding: 0.5rem; border-radius: 0.625rem; text-decoration: none; color: inherit; transition: background-color 0.15s ease; }
+.workspace-user--link:hover, .workspace-user--link.active { background: rgb(255 255 255 / 10%); }
+.workspace-user--link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .workspace-stack { display: grid; gap: var(--space-5); }
 .workspace-intro { display: grid; gap: var(--space-1); }
 .workspace-intro h1 { font-size: var(--text-page); font-weight: var(--weight-heavy); }

@@ -3,11 +3,11 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle, BookOpen, CalendarDays, CheckCircle2, Clock3, MapPin,
-  Plus, Search, Video, Users, History, X,
+  ArrowLeft, Plus, Search, Video, Users, History, X,
 } from 'lucide-react'
 
 import { paths } from '@/app/paths'
-import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
+import { Badge, Button, ButtonLink, Card, CardBody, CardHeader } from '@/components/ui'
 import { api } from '@/services/api'
 import './trainer-dashboard.css'
 import './trainer-create-session.css'
@@ -118,7 +118,7 @@ export function TrainerDashboard() {
       </CardBody></Card>
       <Card><CardHeader title="Learner progress" action={<Link className="trainer-dashboard__view-all" to={`${paths.trainer}/progress`}>View all learners</Link>}/><CardBody>{data ? <div className="trainer-dashboard__list"><article className="trainer-dashboard__course"><span className="trainer-dashboard__course-icon"><Users size={17}/></span><div className="trainer-dashboard__course-copy"><strong>{data.learners.distinctLearners} learners</strong><p>{data.learners.totalAssignments} course and event assignments</p><div className="trainer-dashboard__session-tags"><Badge>{data.learners.notStarted} not started</Badge><Badge>{data.learners.inProgress} in progress</Badge><Badge tone="success">{data.learners.completed} completed</Badge></div><p>{data.learners.completionRate}% completion rate</p></div></article></div> : <p className="trainer-dashboard__empty">Learner information will appear here.</p>}</CardBody></Card>
     </section>
-    <div className="trainer-dashboard__updated"><Link to={`${paths.trainer}/history`}><History size={15}/> View past sessions</Link></div>
+    <div className="trainer-dashboard__updated"><Link to={`${paths.trainer}/sessions/past`}><History size={15}/> View past sessions</Link></div>
   </div>
 }
 
@@ -211,14 +211,14 @@ export function TrainerSessionsPage() {
   const [refreshKey, setRefreshKey] = useState(0)
   const handleCreated = () => { setShowCreateForm(false); setRefreshKey(v => v + 1) }
   return <div className="workspace-stack trainer-page">
-    <header className="workspace-intro trainer-sessions-page__header"><div><h1>My sessions</h1><p>Create and manage cohort training sessions.</p><Link to={`${paths.trainer}/cohorts`}>Create or manage cohorts</Link></div><button className="ui-button ui-button--primary" type="button" onClick={() => setShowCreateForm(v => !v)}><Plus size={16}/> Create session</button></header>
+    <header className="workspace-intro trainer-sessions-page__header"><div><h1>My sessions</h1><p>Create and manage cohort training sessions.</p><Link to={`${paths.trainer}/cohorts`}>Create or manage cohorts</Link></div><div className="trainer-sessions-page__actions"><ButtonLink variant="lite" to={`${paths.trainer}/sessions/past`}><History size={16}/> Past sessions</ButtonLink><button className="ui-button ui-button--primary" type="button" onClick={() => setShowCreateForm(v => !v)}><Plus size={16}/> Create session</button></div></header>
     {showCreateForm && <CreateSessionForm onCreated={handleCreated} onCancel={() => setShowCreateForm(false)}/>}
     <SessionList scope="UPCOMING" refreshKey={refreshKey}/>
   </div>
 }
 
 export function TrainerHistoryPage() {
-  return <div className="workspace-stack trainer-page"><header className="workspace-intro"><h1>Past sessions</h1><p>Review completed, cancelled and earlier training sessions.</p></header><SessionList scope="PAST" refreshKey={0}/></div>
+  return <div className="workspace-stack trainer-page"><header className="workspace-intro"><Link to={`${paths.trainer}/sessions`} className="trainer-workflow-back"><ArrowLeft size={15}/> Back to My sessions</Link><h1>Past sessions</h1><p>Review completed, cancelled and earlier training sessions.</p></header><SessionList scope="PAST" refreshKey={0}/></div>
 }
 
 export function TrainerProfilePage() {

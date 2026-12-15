@@ -31,7 +31,7 @@ export const router = createBrowserRouter([
         path: paths.trainer,
         element: <ProtectedRoute role="trainer" />,
         children: [{
-          element: <TrainerLayout links={workspaceLinks(paths.trainer, trainerRoutes)} preview={preview} />,
+          element: <TrainerLayout links={workspaceLinks(paths.trainer, trainerRoutes)} preview={preview} profilePath={`${paths.trainer}/profile`} />,
           children: trainerRoutes,
         }],
       },

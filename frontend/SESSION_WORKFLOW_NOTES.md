@@ -13,3 +13,10 @@ Routes: `/trainer/sessions/:sessionId`, `/check-in`, `/completion`, `/materials`
 - A session inside a cohort uses the cohort's mode; the create and edit forms show it read-only. Standalone events pick their own mode.
 - Trainers can create standalone events: leave the cohort empty in the create-session form.
 - The Feedback page (`/trainer/feedback`) shows anonymous ratings and comments; learners give feedback from `/learner/feedback`.
+
+## Navigation
+
+- The menu has five items: Dashboard, My sessions, My cohorts, Learner progress and Feedback.
+- Each cohort opens on its own page, `/trainer/cohorts/:cohortId` (details, progress, sessions, learning content, learners).
+- Past sessions are reached from the Past sessions button on My sessions (`/trainer/sessions/past`). The old `/trainer/history` address redirects there.
+- My profile (`/trainer/profile`) is no longer in the menu; click the user block at the bottom of the sidebar to open it.

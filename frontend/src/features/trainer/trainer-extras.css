@@ -45,3 +45,8 @@
 .trainer-feedback-comment small { color: var(--color-text-secondary); }
 .trainer-feedback-comment p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 650px) { .trainer-feedback-tiles { grid-template-columns: 1fr; } }
+
+/* Cohort cards open a details page (a link instead of a button) */
+a.trainer-cohort-open { text-decoration: none; }
+a.trainer-cohort-open:hover strong { text-decoration: underline; }
+a.trainer-cohort-open:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: 6px; }

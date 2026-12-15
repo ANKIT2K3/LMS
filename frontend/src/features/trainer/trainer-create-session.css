@@ -10,3 +10,6 @@
 .trainer-sessions-page__header > div { min-width: 0; }
 .trainer-create-session button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 @media (max-width: 640px) { .trainer-create-session__grid { grid-template-columns: 1fr; } .trainer-sessions-page__header { align-items: flex-start; flex-direction: column; } }
+
+/* My sessions header: Past sessions + Create session side by side */
+.trainer-sessions-page__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
