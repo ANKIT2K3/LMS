@@ -1,0 +1,33 @@
+.learner-profile { max-width: 50rem; overflow: hidden; }
+.learner-profile__banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  color: var(--color-surface);
+  background: var(--gradient-hero);
+}
+.learner-profile__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.learner-profile__banner h1 { font-size: var(--text-page); overflow-wrap: anywhere; }
+.learner-profile__banner p { color: var(--color-hero-text); }
+.learner-profile__details { margin: 0; }
+.learner-profile__details dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+.learner-profile__details dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-semibold);
+}
