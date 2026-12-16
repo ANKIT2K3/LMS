@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.lms.auth.UserAccount;
+import com.lms.auth.User;
 import com.lms.course.Course;
 import com.lms.course.CourseContent;
 import com.lms.course.CourseContentRepository;
@@ -26,7 +26,7 @@ public class TrainerContentService {
     }
 
     @Transactional
-    public CourseContentResponse add(UserAccount trainer, Long courseId, ContentRequest r) {
+    public CourseContentResponse add(User trainer, Long courseId, ContentRequest r) {
         Course course = access.requireEditable(trainer, courseId);
         requireOnline(course);
         CourseContent content = CourseContent.create();
@@ -37,14 +37,14 @@ public class TrainerContentService {
     }
 
     @Transactional(readOnly = true)
-    public List<CourseContentResponse> list(UserAccount trainer, Long courseId) {
+    public List<CourseContentResponse> list(User trainer, Long courseId) {
         access.requireOwned(trainer, courseId);
         return contents.findByCourse_IdOrderBySequenceNoAscIdAsc(courseId).stream()
                 .map(CourseContentResponse::from).toList();
     }
 
     @Transactional
-    public CourseContentResponse update(UserAccount trainer, Long courseId, Long contentId, ContentRequest r) {
+    public CourseContentResponse update(User trainer, Long courseId, Long contentId, ContentRequest r) {
         access.requireEditable(trainer, courseId);
         CourseContent content = find(courseId, contentId);
         apply(content, r);
@@ -55,7 +55,7 @@ public class TrainerContentService {
     }
 
     @Transactional
-    public void delete(UserAccount trainer, Long courseId, Long contentId) {
+    public void delete(User trainer, Long courseId, Long contentId) {
         access.requireEditable(trainer, courseId);
         contents.delete(find(courseId, contentId));
     }

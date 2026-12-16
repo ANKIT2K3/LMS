@@ -23,6 +23,13 @@
 .ui-button--icon { width: 2.5rem; min-height: 2.5rem; padding: 0; flex: none; }
 .ui-button:disabled { opacity: 0.55; }
 
+.ui-spinner-status { color: var(--color-primary); }
+.ui-spinner-status--block { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.5rem; }
+.ui-spinner-status--inline { color: inherit; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.ui-spinner { display: inline-block; width: 1.5rem; height: 1.5rem; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ui-spinner-rotate 0.75s linear infinite; }
+.ui-spinner-status--inline .ui-spinner { width: 1em; height: 1em; border-width: 2px; }
+@keyframes ui-spinner-rotate { to { transform: rotate(360deg); } }
+
 .ui-field { display: grid; gap: 0.4375rem; min-width: 0; }
 .ui-field label { color: var(--color-text-secondary); font-size: var(--text-control); font-weight: var(--weight-semibold); }
 .ui-field__control { position: relative; }
@@ -196,6 +203,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ui-spinner { animation: none; }
   .ui-button, .ui-sidebar__link { transition: none; }
   .ui-button--primary:hover:not(:disabled) { transform: none; }
 }

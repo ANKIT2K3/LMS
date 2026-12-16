@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, FileText, Pencil, Trash2 } from 'lucide-react'
 import { paths } from '@/app/paths'
-import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
+import { Badge, Button, ButtonLink, Card, CardBody, CardHeader } from '@/components/ui'
 import { api } from '@/services/api'
 import { AssignLearners } from './AssignLearners'
 import { CohortForm, statusTone } from './CohortForm'
@@ -64,7 +64,7 @@ export function TrainerCohortDetailPage() {
 
   useEffect(() => { void load() }, [load])
   useEffect(() => {
-    api.get<Location[]>('/locations').then(({ data }) => setLocations(Array.isArray(data) ? data : [])).catch(() => setLocations([]))
+    api.get<Location[]>('/trainer/locations').then(({ data }) => setLocations(Array.isArray(data) ? data : [])).catch(() => setLocations([]))
   }, [])
 
   const changeStatus = async (status: CohortStatus) => {
@@ -154,10 +154,12 @@ export function TrainerCohortDetailPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Sessions" description="Every session of this cohort. Create new ones from My sessions." />
+        <CardHeader title="Sessions" action={cohort.status !== "ARCHIVED" && (
+          <ButtonLink variant="lite" to={paths.trainer + "/sessions?create=1&cohort=" + cohort.id}>Schedule session</ButtonLink>
+        )} />
         <CardBody>
           <div className="trainer-cohort-sessions">
-            {sessions.length === 0 ? <p>No sessions scheduled yet. Use “Create session” on My sessions.</p>
+            {sessions.length === 0 ? <p>No sessions scheduled yet.</p>
               : sessions.map((s) => <Link key={s.id} to={`${paths.trainer}/sessions/${s.id}`}>
                 <span>{s.title}<br /><small>{formatDateTime(s.startAt)} · {s.trainingMode}</small></span>
                 <Badge tone={s.status === 'COMPLETED' ? 'success' : 'neutral'}>{s.status}</Badge>

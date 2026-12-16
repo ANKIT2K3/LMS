@@ -103,7 +103,7 @@ function AuthForm({ mode }: { mode: Mode }) {
       try { sessionStorage.setItem('lms.last-role', role) } catch { /* The session can continue without this preference. */ }
       setSession({
         accessToken: data.token,
-        user: { id: data.email, name: data.fullName, role: activeRole },
+        user: { id: data.email, name: data.fullName, email: data.email, role: activeRole },
       })
       navigate(postLoginPath(activeRole, location.state?.returnTo), { replace: true })
     } catch (submitError) {

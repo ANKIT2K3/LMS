@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, FileText, PencilLine, Play, RefreshCw, Users, XCircle } from 'lucide-react'
+import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Check, FileText, PencilLine, Play, RefreshCw, XCircle } from 'lucide-react'
 import { paths } from '@/app/paths'
 import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
 import { api } from '@/services/api'
 import { AssignLearners } from './AssignLearners'
+import { SessionLocationSelect } from './SessionLocationSelect'
+import { TrainerAttendancePanel } from './TrainerAttendance'
 import { apiMessage, formatDateTime, label, toLocalInput } from './trainer-utils'
 import type { EnrollmentRow, ProgressStatus, Session } from './trainer-utils'
 import './trainer-extras.css'
@@ -42,33 +44,58 @@ function useSession() {
 }
 type SessionCtx = ReturnType<typeof useSession>
 
-function WorkflowShell({ title, ctx, children }: { title: string; ctx: SessionCtx; children: ReactNode }) {
-  const { session, loading, error, sessionId, reload } = ctx
-  const base = `${paths.trainer}/sessions/${sessionId ?? ''}`
-  return <div className="workspace-stack trainer-page">
-    <header className="workspace-intro">
-      <Link to={`${paths.trainer}/sessions`} className="trainer-workflow-back"><ArrowLeft size={15} /> Back to sessions</Link>
-      <h1>{title}</h1>
-      <p>{session?.title ?? (loading ? 'Loading session…' : 'Session workspace')}</p>
-    </header>
-    {error && <div className="trainer-workflow-message" role="status"><span>{error}</span><Button variant="lite" onClick={() => void reload()}><RefreshCw size={14} /> Retry</Button></div>}
-    {session && <div className="trainer-workflow-banner">
-      <div>
-        <Badge tone="success">{session.trainingMode}</Badge>
-        <h2>{session.title}</h2>
-        <p>{session.courseTitle || 'Standalone event'} · {formatDateTime(session.startAt)} · {session.venue || session.meetingLink || 'Location not set'}</p>
-      </div>
-      <div className="trainer-workflow-capacity"><strong>{session.capacity ?? '—'}</strong><span>Capacity</span></div>
-    </div>}
-    <nav className="trainer-workflow-nav" aria-label="Session actions">
-      <Link to={base}>Overview</Link><Link to={`${base}/check-in`}>Check-in</Link><Link to={`${base}/completion`}>Mark completion</Link>
-      <Link to={`${base}/materials`}>Materials</Link><Link to={`${base}/report`}>Summary</Link>
-      <Link to={`${paths.trainer}/feedback?session=${sessionId ?? ''}`}>Feedback</Link>
-    </nav>
-    {children}
-  </div>
-}
 
+function WorkflowShell({ title, ctx, children, attendance = false }: {
+  title?: string
+  ctx: SessionCtx
+  children: ReactNode
+  attendance?: boolean
+}) {
+  const { session, error, sessionId, reload } = ctx
+  const base = sessionBase(sessionId)
+  const backPath = paths.trainer + (attendance ? '/attendance' : '/sessions')
+  return (
+    <div className="workspace-stack trainer-page">
+      <header className="workspace-intro">
+        <Link to={backPath} className="trainer-workflow-back">
+          <ArrowLeft size={15} aria-hidden="true" /> {attendance ? 'Back to attendance' : 'Back to sessions'}
+        </Link>
+        <h1>{title ?? session?.title ?? 'Session details'}</h1>
+      </header>
+      {error && (
+        <div className="trainer-workflow-message" role="status">
+          <span>{error}</span>
+          <Button variant="lite" onClick={() => void reload()}><RefreshCw size={14} /> Retry</Button>
+        </div>
+      )}
+      {session && (
+        <div className="trainer-workflow-banner trainer-session-context">
+          <div>
+            {title && <h2>{session.title}</h2>}
+            <p>{session.courseTitle ?? 'Standalone event'} · {formatDateTime(session.startAt)}</p>
+            <p>
+              {session.trainingMode === 'ONLINE' ? (
+                session.meetingLink ? <a href={session.meetingLink} target="_blank" rel="noreferrer">Open meeting link</a> : 'Online'
+              ) : session.venue ?? 'Classroom'}
+            </p>
+          </div>
+          {session.capacity != null && (
+            <div className="trainer-workflow-capacity"><strong>{session.capacity}</strong><span>Capacity</span></div>
+          )}
+        </div>
+      )}
+      <nav className="trainer-workflow-nav" aria-label="Session actions">
+        <NavLink to={base} end>Overview</NavLink>
+        <NavLink to={base + '/check-in'}>Check-in</NavLink>
+        <NavLink to={base + '/completion'}>Completion</NavLink>
+        <NavLink to={base + '/materials'}>Materials</NavLink>
+        <NavLink to={base + '/report'}>Summary</NavLink>
+        <Link to={paths.trainer + '/feedback?session=' + (sessionId ?? '')}>Feedback</Link>
+      </nav>
+      {children}
+    </div>
+  )
+}
 function LoadState({ loading, error, empty }: { loading: boolean; error: string; empty: string }) {
   if (loading) return <p className="trainer-workflow-empty" role="status">Loading live data…</p>
   if (error) return <p className="trainer-workflow-empty" role="status">{error}</p>
@@ -94,6 +121,7 @@ export function TrainerSessionDetailPage() {
   const [description, setDescription] = useState('')
   const [mode, setMode] = useState('ONLINE')
   const [venue, setVenue] = useState('')
+  const [locationId, setLocationId] = useState('')
   const [meetingLink, setMeetingLink] = useState('')
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
@@ -102,6 +130,7 @@ export function TrainerSessionDetailPage() {
   useEffect(() => {
     if (!session) return
     setTitle(session.title); setDescription(session.description ?? ''); setMode(session.trainingMode)
+    setLocationId(session.location ? String(session.location.id) : '')
     setVenue(session.venue ?? ''); setMeetingLink(session.meetingLink ?? '')
     setStartAt(toLocalInput(session.startAt)); setEndAt(toLocalInput(session.endAt))
     setCapacity(session.capacity ? String(session.capacity) : '')
@@ -118,7 +147,8 @@ export function TrainerSessionDetailPage() {
       await api.put(sessionBase(session.id), {
         title: title.trim(), description: description.trim() || null,
         trainingMode: isEvent ? mode : undefined, // a cohort session keeps its cohort's mode
-        venue: mode === 'OFFLINE' ? venue.trim() : null,
+        locationId: mode === 'OFFLINE' && locationId ? Number(locationId) : null,
+        venue: mode === 'OFFLINE' ? venue.trim() || null : null,
         meetingLink: mode === 'ONLINE' ? meetingLink.trim() : null,
         startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString(),
         capacity: capacity ? Number(capacity) : null,
@@ -155,17 +185,12 @@ export function TrainerSessionDetailPage() {
     }
   }
 
-  return <WorkflowShell title="Session detail" ctx={ctx}>
+  return <WorkflowShell ctx={ctx}>
     {session ? <>
       <div className="trainer-session-detail-card">
         <div>
           <Badge tone={statusTone(session.status)}>{session.status}</Badge>
-          <h2>{session.title}</h2>
-          <p>{session.courseTitle || 'Standalone event'} · {formatDateTime(session.startAt)} – {formatDateTime(session.endAt)}</p>
           <p>{session.description || 'No session description provided.'}</p>
-          <p>{session.trainingMode === 'ONLINE'
-            ? (session.meetingLink ? <a href={session.meetingLink} target="_blank" rel="noreferrer">{session.meetingLink}</a> : 'No meeting link')
-            : (session.venue || 'No venue')}</p>
           {session.status === 'CANCELLED' && <p>Cancelled: {session.cancelReason || 'no reason recorded'}</p>}
         </div>
         {session.status === 'SCHEDULED' && <div className="trainer-session-detail-actions">
@@ -196,19 +221,21 @@ export function TrainerSessionDetailPage() {
             : <input id="s-mode" value={`${mode === 'ONLINE' ? 'Online' : 'Offline'} (set by the cohort)`} readOnly disabled />}
           {mode === 'ONLINE'
             ? <><label htmlFor="s-link">Meeting link</label><input id="s-link" type="url" required value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} /></>
-            : <><label htmlFor="s-venue">Venue</label><input id="s-venue" required maxLength={150} value={venue} onChange={(e) => setVenue(e.target.value)} /></>}
+            : <>
+                <SessionLocationSelect value={locationId} onChange={(value) => {
+                  setLocationId(value)
+                  if (venue === session?.location?.name) setVenue('')
+                }} defaultLabel={isEvent ? 'Enter a custom venue' : 'Use cohort location'} savedLocation={session?.location} />
+                <label htmlFor="s-venue">Venue</label>
+                <input id="s-venue" required={!locationId && isEvent} maxLength={150} value={venue}
+                  placeholder="Building or room" onChange={(e) => setVenue(e.target.value)} />
+              </>}
           <label htmlFor="s-start">Start</label><input id="s-start" type="datetime-local" required value={startAt} onChange={(e) => setStartAt(e.target.value)} />
           <label htmlFor="s-end">End</label><input id="s-end" type="datetime-local" required value={endAt} onChange={(e) => setEndAt(e.target.value)} />
           <label htmlFor="s-cap">Capacity</label><input id="s-cap" type="number" min="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
           <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
         </form>
       </CardBody></Card>}
-
-      <div className="trainer-workflow-actions">
-        <Link to={`${sessionBase(session.id)}/check-in`}><Users /><strong>Check-in</strong><span>View attendees and manage attendance</span></Link>
-        <Link to={`${sessionBase(session.id)}/completion`}><Check /><strong>Mark completion</strong><span>Update learner completion progress</span></Link>
-        <Link to={`${sessionBase(session.id)}/materials`}><FileText /><strong>Materials</strong><span>Share resources for this session</span></Link>
-      </div>
 
       <Card>
         <CardHeader title={isEvent ? 'Learners' : 'Roster'} description={isEvent ? 'Assign learners to this event and track them.' : 'Learners enrolled in this session’s cohort.'} />
@@ -223,8 +250,7 @@ export function TrainerSessionDetailPage() {
 }
 
 /**
- * Check-in marks a learner IN_PROGRESS and completion marks them COMPLETED. Both call
- * PATCH /trainer/enrollments/{id}/progress, so they update the learner's real progress record.
+ * Roster actions update enrollment progress. The attendance QR records session attendance separately.
  */
 function Roster({ session, mode }: { session: Session; mode: 'overview' | 'checkin' | 'completion' }) {
   const [items, setItems] = useState<EnrollmentRow[]>([])
@@ -270,7 +296,7 @@ function Roster({ session, mode }: { session: Session; mode: 'overview' | 'check
         {mode === 'overview' ? <span>—</span> : <Button
           disabled={busy === person.enrollmentId || (mode === 'checkin' ? started : done)}
           onClick={() => void update(person, mode === 'checkin' ? 'IN_PROGRESS' : 'COMPLETED')}>
-          {busy === person.enrollmentId ? 'Saving…' : mode === 'checkin' ? 'Check in' : 'Mark complete'}
+          {busy === person.enrollmentId ? 'Saving…' : mode === 'checkin' ? 'Mark in progress' : 'Mark complete'}
         </Button>}
       </div>
     })}
@@ -280,10 +306,13 @@ function Roster({ session, mode }: { session: Session; mode: 'overview' | 'check
 
 export function TrainerCheckInPage() {
   const ctx = useSession()
-  return <WorkflowShell title="Live check-in" ctx={ctx}><Card>
-    <CardHeader title="Attendee check-in" description="Mark attendance manually. Checking a learner in sets their progress to In progress." />
-    <CardBody>{ctx.session ? <Roster session={ctx.session} mode="checkin" /> : <LoadState loading={ctx.loading} error="" empty="Session details are not available." />}</CardBody>
-  </Card></WorkflowShell>
+  return <WorkflowShell title="Session check-in" ctx={ctx} attendance>
+    {ctx.session && String(ctx.session.id) === ctx.sessionId && <TrainerAttendancePanel key={ctx.session.id} session={ctx.session} />}
+    <Card>
+      <CardHeader title="Enrollment progress" description="Update training progress for enrolled learners." />
+      <CardBody>{ctx.session ? <Roster session={ctx.session} mode="checkin" /> : <LoadState loading={ctx.loading} error="" empty="Session details are not available." />}</CardBody>
+    </Card>
+  </WorkflowShell>
 }
 
 export function TrainerCompletionPage() {
@@ -386,7 +415,6 @@ export function TrainerReportPage() {
     <CardHeader title="Session information" description="Live details retrieved from the session API." />
     <CardBody>{loading ? <p>Loading session…</p> : session ? <>
       <div className="trainer-cohort-detail">
-        <span><b>Title:</b> {session.title}</span>
         <span><b>Cohort:</b> {session.courseTitle || 'Standalone event'}</span>
         <span><b>Status:</b> {session.status}</span>
         <span><b>Mode:</b> {session.trainingMode}</span>

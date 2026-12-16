@@ -6,7 +6,7 @@ import axios from 'axios'
  */
 export const COHORTS = '/trainer/courses'
 
-type ApiErrorBody = { message?: string; detail?: string; fieldErrors?: Record<string, string> }
+type ApiErrorBody = { error?: string; message?: string; detail?: string; fieldErrors?: Record<string, string> }
 
 /** Turns any thrown value into text the trainer can read. Understands the backend error body. */
 export function apiMessage(
@@ -19,6 +19,7 @@ export function apiMessage(
     const firstField = data?.fieldErrors ? Object.entries(data.fieldErrors)[0] : undefined
     if (firstField) return `${firstField[0]}: ${firstField[1]}`
     if (data?.detail) return data.detail
+    if (data?.error) return data.error
     if (data?.message) return data.message
     return `Request failed (HTTP ${error.response.status}).`
   }
@@ -59,6 +60,7 @@ export type Session = {
   description?: string | null
   trainingMode: 'ONLINE' | 'OFFLINE' | string
   venue: string | null
+  location?: { id: number; name: string; city?: string } | null
   meetingLink?: string | null
   startAt: string
   endAt: string

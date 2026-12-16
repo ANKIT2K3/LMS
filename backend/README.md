@@ -2,36 +2,50 @@
 
 ## Run locally
 
-Use JDK 21 and PostgreSQL. The backend listens on port 8081 and defaults to `localhost:5432/lms_db`.
+Use JDK 21 and PostgreSQL. The backend listens on port 8081 and defaults to `localhost:5432/lms_train`. Create the database only on a fresh install.
 
 ```powershell
-createdb -h localhost -p 5432 -U postgres lms_db
+createdb -h localhost -p 5432 -U postgres lms_train
 $env:DB_PASSWORD = Read-Host 'PostgreSQL password' -MaskInput
 .\mvnw.cmd spring-boot:run
 ```
 
-Set `DB_URL` (a JDBC URL) or `SPRING_DATASOURCE_URL` to select another database, and `DB_USERNAME` for another user. Use `SPRING_PROFILES_ACTIVE=prod` to omit demo data. Flyway owns the schema; Hibernate validates it without creating tables.
+Set `DB_URL` or `SPRING_DATASOURCE_URL` to select another database, `DB_USERNAME` to select a user, and `DB_PASSWORD` to set the password. Use `SPRING_PROFILES_ACTIVE=prod` for a database initialized without demo seeds. Use the same seed profile when reopening an existing database so Flyway can validate its history. Flyway applies migrations and Hibernate validates the resulting schema.
 
-## Learner schema and authentication
+## Authentication
 
-The Learner branch is the database source of truth. Authentication uses the existing `users` table (`user_id`, `full_name`, `email`, `role_id`, `is_active`) and the existing `roles` table. The only credential extension is nullable `users.password_hash`, added by V8 and populated with BCrypt hashes. No `user_table` or `user_roles` tables are created or used.
+Authentication uses the Trainer database's existing `users` and `roles` tables. V9 adds nullable `users.password_hash` for BCrypt credentials.
 
 Each account has one role. Registration creates a learner or trainer profile; it rejects an existing email rather than changing that user's role. Login verifies the password and assigned role and returns a Bearer token. All learner, enrollment, attendance, and feedback requests use the same `users.user_id`. Inactive profiles cannot authenticate or use existing tokens.
 
-The dev seeder provisions passwords only for the known Flyway demo users whose hash is missing. Passwords equal their email addresses, for example `sohel@example.com` (learner) and `ananya@example.com` (trainer). Existing hashes are preserved. Production profiles without credentials need administrator provisioning; public registration cannot claim them.
+The dev seeder provisions passwords only for the known Flyway demo users whose hash is missing. The Trainer-based demo learner is `rahul@example.com`, and the demo trainer is `ananya@example.com`. Each uses its email address as the password. Existing hashes are preserved. Production profiles without credentials need administrator provisioning.
 
-## Migrations
+## Trainer migration history
 
-- V1: Learner roles, locations, users, courses, supporting trainers, sessions, and materials.
-- V2: Admin, trainer, and learner role reference data.
-- V3: Cohort and event enrollments.
-- V4 (dev): Learner demo locations, users, cohorts, and sessions.
-- V5: Attendance.
-- V6: Session feedback.
-- V7 (dev): Missing session materials.
-- V8: Password hashes on existing users.
+The original Trainer migrations and seeds live under [db/trainer](src/main/resources/db/trainer). Develop adds two separate migrations after the Trainer baseline.
 
-Historical Learner migrations are unchanged. A database initialized from the older starter schema is not interchangeable with the Learner schema; use a separate database or an explicit data migration. Do not erase Flyway history to suppress checksum errors. Legacy auth tables from other branches are not automatically dropped or imported.
+| Version | Content |
+| --- | --- |
+| V1–V3 | Base LMS schema, reference roles, and enrollments |
+| V4 (dev) | Base demo profiles, cohorts, and sessions |
+| V5 | Enrollment progress and course content |
+| V6 (dev) | Trainer demo content and assignments |
+| V8 | Session feedback |
+| V9 | Password hashes and the session meeting URL column, where missing |
+| V10 | Shared attendance table and indexes |
+
+Start Develop against an existing Trainer database to apply the pending migrations in place.
+
+### Earlier Develop databases
+
+Databases initialized by Develop before the Trainer baseline have a separate Flyway history. Use the original migration root to reopen one of those databases. Keep its original seed profile.
+
+```powershell
+$env:DB_URL = 'jdbc:postgresql://localhost:5432/lms_db'
+$env:DB_MIGRATIONS_ROOT = 'db'
+```
+
+Moving records between these histories requires a separate data migration.
 
 ## APIs and checks
 

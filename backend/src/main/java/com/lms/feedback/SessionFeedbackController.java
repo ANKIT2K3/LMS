@@ -4,6 +4,7 @@ import com.lms.auth.LmsUserDetails;
 import com.lms.common.ApiResponse;
 import com.lms.learner.EnrollmentRepository;
 import com.lms.session.TrainingSessionRepository;
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -32,6 +33,14 @@ public class SessionFeedbackController {
         this.sessions = sessions;
     }
 
+    @GetMapping("/api/learner/feedback/session-ids")
+    @Transactional(readOnly = true)
+    public ApiResponse<List<Long>> submittedSessionIds(
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        List<Long> data = feedback.findSubmittedSessionIdsByLearnerId(principal.getAccount().getId());
+        return ApiResponse.of("Submitted feedback sessions loaded", data);
+    }
+
     @GetMapping("/api/learner/sessions/{sessionId}/feedback")
     @Transactional(readOnly = true)
     public ApiResponse<FeedbackResponse> get(@PathVariable Long sessionId,
@@ -39,9 +48,9 @@ public class SessionFeedbackController {
         Long learnerId = principal.getAccount().getId();
         var session = sessions.findSessionDetailById(sessionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
-        boolean direct = enrollments.existsByLearnerIdAndSessionId(learnerId, sessionId);
+        boolean direct = enrollments.existsByLearner_IdAndSession_Id(learnerId, sessionId);
         boolean cohort = session.getCohort_id() != null
-                && enrollments.existsByLearnerIdAndCourseId(learnerId, session.getCohort_id());
+                && enrollments.existsByLearner_IdAndCourse_Id(learnerId, session.getCohort_id());
         if (!direct && !cohort) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You must be enrolled in this session to view feedback");
         FeedbackResponse data = feedback.findViewBySessionIdAndLearnerId(sessionId, learnerId)
                 .map(item -> new FeedbackResponse(item.getRating(), item.getComment())).orElse(null);
@@ -57,9 +66,9 @@ public class SessionFeedbackController {
         Long learnerId = principal.getAccount().getId();
         var session = sessions.findSessionDetailById(sessionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
-        boolean direct = enrollments.existsByLearnerIdAndSessionId(learnerId, sessionId);
+        boolean direct = enrollments.existsByLearner_IdAndSession_Id(learnerId, sessionId);
         boolean cohort = session.getCohort_id() != null
-                && enrollments.existsByLearnerIdAndCourseId(learnerId, session.getCohort_id());
+                && enrollments.existsByLearner_IdAndCourse_Id(learnerId, session.getCohort_id());
         if (!direct && !cohort) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You must be enrolled in this session to submit feedback");
         if (feedback.existsBySessionIdAndLearnerId(sessionId, learnerId))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Feedback has already been submitted for this session");

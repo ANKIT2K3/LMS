@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-import com.lms.auth.UserAccount;
+import com.lms.auth.User;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.location.Location;
 
@@ -31,7 +31,6 @@ import lombok.Setter;
 @Setter
 @Table(name = "courses")
 public class Course {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "course_id")
@@ -40,7 +39,7 @@ public class Course {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "trainer_id", nullable = false)
-    private UserAccount trainer;
+    private User trainer;
 
     /** Required for OFFLINE courses and must be empty for ONLINE ones (enforced by a DB trigger). */
     @ManyToOne(fetch = FetchType.LAZY)

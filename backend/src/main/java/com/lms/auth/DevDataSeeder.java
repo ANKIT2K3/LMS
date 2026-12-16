@@ -21,7 +21,7 @@ public class DevDataSeeder implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         for (String email : List.of("ananya@example.com", "arjun@example.com",
-                "priya@example.com", "karan@example.com", "sohel@example.com",
+                "priya@example.com", "karan@example.com", "rahul@example.com", "sohel@example.com",
                 "sneha@example.com", "amit@example.com", "pooja@example.com",
                 "nikhil@example.com", "divya@example.com")) {
             users.findByEmail(email).filter(user -> user.getPassword() == null).ifPresent(user -> {

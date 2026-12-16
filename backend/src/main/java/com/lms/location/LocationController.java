@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Lists active venues so the trainer's course form can offer them for offline courses. */
 @RestController
-@RequestMapping("/api/locations")
+@RequestMapping("/api/trainer/locations")
 public class LocationController {
     private final LocationRepository locations;
 

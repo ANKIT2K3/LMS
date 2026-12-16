@@ -36,7 +36,7 @@ public class LearnerController {
             @PathVariable Long cohortId,
             @AuthenticationPrincipal LmsUserDetails principal) {
         requireAuth(principal);
-        EnrollmentResult result = enrollment.enrollInCohort(principal.getAccount().getId(), cohortId);
+        EnrollmentResult result = enrollment.enrollInCohort(principal.getAccount(), cohortId);
         return ApiResponse.of("You have successfully enrolled in the cohort", result);
     }
 
@@ -47,7 +47,7 @@ public class LearnerController {
             @PathVariable Long eventId,
             @AuthenticationPrincipal LmsUserDetails principal) {
         requireAuth(principal);
-        EnrollmentResult result = enrollment.enrollInEvent(principal.getAccount().getId(), eventId);
+        EnrollmentResult result = enrollment.enrollInEvent(principal.getAccount(), eventId);
         return ApiResponse.of("You have successfully enrolled in the event", result);
     }
 

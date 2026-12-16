@@ -14,22 +14,28 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the URL printed by Vite and sign in as Learner or Trainer. Login and registration use the backend; password reset is not implemented. In the dev profile, the learner demo login is `sohel@example.com` / `sohel@example.com`; trainer is `ananya@example.com` / `ananya@example.com`. [Default local URL](http://localhost:5173)
+Open the URL printed by Vite and sign in as Learner or Trainer. In the Trainer-based dev database, the demo accounts are `rahul@example.com` for Learner and `ananya@example.com` for Trainer. The password for each demo account is its email address. [Default local URL](http://localhost:5173)
 
 ## Run the backend when working on APIs or data
 
-Install JDK 21 and start your local PostgreSQL server. Add PostgreSQL's `bin` directory to `PATH` for `createdb`. The backend defaults to `localhost:5432/lms_db` with the user `postgres`. Run the following in a second terminal from the repository root. The password prompt uses PowerShell 7.2 or newer.
+Install JDK 21 and start your local PostgreSQL server. Add PostgreSQL's `bin` directory to `PATH` for `createdb`. The backend defaults to the Trainer database `localhost:5432/lms_train` with the user `postgres`. Run the following in a second terminal from the repository root. The password prompt uses PowerShell 7.2 or newer.
 
 ```powershell
-createdb -h localhost -p 5432 -U postgres lms_db
+createdb -h localhost -p 5432 -U postgres lms_train
 Set-Location .\backend
 $env:DB_PASSWORD = Read-Host 'PostgreSQL password' -MaskInput
 .\mvnw.cmd spring-boot:run
 ```
 
-Create the database once. If your PostgreSQL user or port differs, use that value in `createdb` and set `DB_USERNAME` or `SPRING_DATASOURCE_URL` before running the wrapper. For port 5432, the datasource URL is `jdbc:postgresql://localhost:5432/lms_db`. Spring Boot listens on port 8081, and Flyway creates the schema and loads development seed data on first startup. See the [database setup guide](backend/README.md) for details.
+Run `createdb` only for a new database. To use an existing Trainer database, start the backend with that database's connection settings. Use `DB_URL` or `SPRING_DATASOURCE_URL` to change the JDBC URL and `DB_USERNAME` to change the user. Spring Boot listens on port 8081. See the database setup guide for migration versions and how to open an older Develop database. [Database setup guide](backend/README.md)
 
 Vite proxies `/api` to the local backend. Use the shared Axios client for frontend API calls. For a different API base URL, copy `frontend/.env.example` to `frontend/.env.local`, update `VITE_API_BASE_URL`, and restart Vite. [Shared Axios client](frontend/src/services/api.ts)
+
+For a browser frontend that connects directly to the backend, set `CORS_ALLOWED_ORIGINS` before starting Spring Boot. Use a comma-separated list of exact origins, including the scheme and port when applicable. Omit paths and trailing slashes. The defaults are `http://localhost:5173` and `http://127.0.0.1:5173`.
+
+```powershell
+$env:CORS_ALLOWED_ORIGINS = 'http://localhost:5173,https://lms.example.com'
+```
 
 ## Find your code
 
@@ -39,7 +45,7 @@ Vite proxies `/api` to the local backend. Use the shared Axios client for fronte
 | Trainer | [Trainer feature](frontend/src/features/trainer) | `/trainer`, `/trainer/sessions`, `/trainer/history` |
 | Learner | [Learner feature](frontend/src/features/learner) | `/learner`, `/learner/catalog`, `/learner/my-learning` |
 | Shared frontend | [UI components](frontend/src/components/ui), [theme](frontend/src/theme.css), and [layouts](frontend/src/layouts) | Used across features |
-| Backend | [Java package guide](backend/README.md#java-packages) and [Flyway migrations](backend/src/main/resources/db/migration) | API and database work |
+| Backend | [Backend guide](backend/README.md) and [Trainer-based migrations](backend/src/main/resources/db/trainer/migration) | API and database work |
 
 On a feature branch, keep feature code in your team's folder. Import reusable UI from `@/components/ui` and use the theme's CSS variables in feature styles. Coordinate changes to shared files in a maintainer PR. See the [frontend contribution guide](frontend/CONTRIBUTING.md) for team ownership and auth integration.
 
@@ -84,8 +90,12 @@ npm.cmd run check:scope -- trainer origin/main
 
 Replace `trainer` with your team and `origin/main` with your PR base if needed. The build includes TypeScript checking. The scope check reviews committed changes against the base branch. Sign in with the appropriate role to walk through your new page and its navigation.
 
-## Learner and Auth integration
+## Shared database and authentication
 
-This worktree uses the Learner schema as the source of truth. Authentication maps directly to `users.user_id` and `users.role_id`, referencing `roles`. There are no separate auth user or role tables. Migration V8 adds only `users.password_hash`; existing learning records and relationships remain unchanged. An account has one role, and registration cannot add or replace a role on an existing account.
+The Trainer branch supplies the base schema and demo data. V9 adds account credentials and session links. V10 creates the attendance table shared by the Trainer and Learner workspaces. Both workspaces use the same `users.user_id` and assigned role. The dev profile provisions credentials for the known demo users whose password hash is missing.
 
-Run Flyway against a database created from the Learner migrations. Older starter-schema databases have different V1/V2 checksums: use a separate database or plan an explicit data migration; do not reset their migration history. Existing profiles with no password hash cannot sign in until credentials are provisioned. Only the dev profile provisions the known demo users, without overwriting existing hashes.
+## Trainer workspace
+
+Sign in as a trainer and open **Attendance**, then select a session. Start the session to display its rotating QR. Learners scan it from **Session check-in** or paste the token from **Manual entry token**. The trainer sees check-ins and credited hours as they arrive. Ending the session closes check-ins and keeps the attendance available for review. The roster's **Mark in progress** action updates enrollment progress.
+
+The Trainer baseline includes course content and enrollment progress. The trainer routes use the same JWT sign-in and account IDs as the learner routes.

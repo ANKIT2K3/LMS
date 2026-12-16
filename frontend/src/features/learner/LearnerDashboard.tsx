@@ -1,32 +1,20 @@
 import axios from 'axios'
-import { Award, BookOpen, Check, CheckCircle2, Clock3, Download, ExternalLink, FileText, Flame, Link2, Star } from 'lucide-react'
+import { Award, BookOpen, CheckCircle2, Clock3, Download, ExternalLink, FileText, Link2, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/paths'
 import { useAuth } from '@/features/auth/AuthContext'
 import { api } from '@/services/api'
-import { Badge, Button, Card, CardBody, CardHeader, Modal } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Modal, Spinner } from '@/components/ui'
 
 import './dashboard.css'
 
 // ── Types ─────────────────────────────────────────────────────────────
 
-interface UpcomingSession {
-  sessionId: number
-  courseId: number
-  courseTitle: string
-  sessionTitle: string
-  venue: string | null
-  startAt: string
-  endAt: string
-  capacity: number | null
-}
-
 interface DashboardSummary {
   totalRegisteredCourses: number
   totalLearningHours: string | null
-  upcomingSessions: UpcomingSession[]
 }
 
 interface HistorySession {
@@ -64,17 +52,6 @@ interface EnrolledCohort {
 }
 
 type PageState = 'loading' | 'error' | 'ok'
-
-// ── Hardcoded fallback data (shown when API returns empty) ─────────────
-
-const FALLBACK_ATTENDED = [
-  { id: 3, day: '28', month: 'NOV', title: 'Kubernetes Hands-on',    time: '3:00 PM',  venue: 'Lab 1',       mode: 'onsite' as const },
-  { id: 4, day: '20', month: 'NOV', title: 'Git & CI Essentials',    time: '11:00 AM', venue: 'Lab 2, CEC',  mode: 'onsite' as const },
-  { id: 5, day: '13', month: 'NOV', title: 'Agile Ways of Working',  time: '10:00 AM', venue: 'Google Meet', mode: 'online' as const },
-  { id: 6, day: '06', month: 'NOV', title: 'Secure Coding 101',      time: '2:00 PM',  venue: 'MS Teams',    mode: 'online' as const },
-]
-
-const FALLBACK_SKILLS = ['Kubernetes', 'Containers', 'Git', 'CI/CD', 'Agile', 'Secure coding']
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -150,7 +127,11 @@ function StarRating({ value, onChange, readOnly = false }: { value: number; onCh
   )
 }
 
-function FeedbackModal({ session, onClose }: { session: FeedbackSession; onClose: () => void }) {
+function FeedbackModal({ session, onClose, onSubmitted }: {
+  session: FeedbackSession
+  onClose: () => void
+  onSubmitted: (sessionId: number) => void
+}) {
   const readOnly = !!session.existing
   const [rating, setRating]       = useState(session.existing?.rating ?? 0)
   const [comment, setComment]     = useState(session.existing?.comment ?? '')
@@ -166,9 +147,10 @@ function FeedbackModal({ session, onClose }: { session: FeedbackSession; onClose
     try {
       await api.post(`/learner/sessions/${session.sessionId}/feedback`, { rating, comment })
       setSubmitted(true)
+      onSubmitted(session.sessionId)
     } catch (err) {
       setError(axios.isAxiosError(err)
-        ? (err.response?.data?.detail ?? err.response?.data?.message ?? 'Could not submit feedback. Please try again.')
+        ? (err.response?.data?.error ?? err.response?.data?.detail ?? err.response?.data?.message ?? 'Could not submit feedback. Please try again.')
         : 'Could not submit feedback. Please try again.')
     } finally {
       setSaving(false)
@@ -219,7 +201,7 @@ function FeedbackModal({ session, onClose }: { session: FeedbackSession; onClose
           disabled={rating === 0 || !comment.trim() || saving}
           className="fb-submit"
         >
-          {saving ? 'Submitting…' : 'Submit feedback'}
+          {saving ? <Spinner label="Submitting feedback" inline /> : 'Submit feedback'}
         </Button>}
       </form>
     </Modal>
@@ -287,7 +269,7 @@ function certificateForSession(session: HistorySession, learnerName: string): Ce
     endAt: session.endAt,
     creditedMinutes: Math.round((session.durationHours ?? 0) * 60),
     learnerName,
-    venue: session.trainingMode === 'ONLINE' ? 'Online' : session.location?.name ?? session.venue ?? 'In person',
+    venue: session.trainingMode === 'ONLINE' ? 'Online' : session.venue ?? session.location?.name ?? 'In person',
   }
 }
 
@@ -369,12 +351,27 @@ export function LearnerDashboard() {
   const [pageState, setPageState] = useState<PageState>('loading')
   const [errorMsg,  setErrorMsg]  = useState<string | null>(null)
   const [summary,   setSummary]   = useState<DashboardSummary | null>(null)
-  const [history,   setHistory]   = useState<HistorySession[]>([])
+  const [upcoming, setUpcoming] = useState<HistorySession[]>([])
+  const [ongoing, setOngoing] = useState<HistorySession[]>([])
+  const [completed, setCompleted] = useState<HistorySession[]>([])
   const [cohorts,   setCohorts]   = useState<EnrolledCohort[]>([])
+  const [feedbackStatus, setFeedbackStatus] = useState({ loaded: false, submittedIds: new Set<number>() })
   const [feedbackSession, setFeedbackSession] = useState<FeedbackSession | null>(null)
   const [materialsSession, setMaterialsSession] = useState<{ title: string; materials: SessionMaterial[] } | null>(null)
   const [certificateSession, setCertificateSession] = useState<CertificateSession | null>(null)
   const [feedbackLoadingId, setFeedbackLoadingId] = useState<number | null>(null)
+
+  function markFeedbackSubmitted(sessionId: number) {
+    setFeedbackStatus(previous => ({
+      ...previous,
+      submittedIds: new Set(previous.submittedIds).add(sessionId),
+    }))
+  }
+
+  function feedbackLabel(sessionId: number) {
+    if (feedbackStatus.submittedIds.has(sessionId)) return 'View Feedback'
+    return feedbackStatus.loaded ? 'Give Feedback' : 'Feedback'
+  }
 
   async function openFeedback(session: Omit<FeedbackSession, 'existing'>) {
     setFeedbackLoadingId(session.sessionId)
@@ -383,10 +380,12 @@ export function LearnerDashboard() {
       const response = await api.get<{ data: { rating: number; comment: string } | null }>(
         `/learner/sessions/${session.sessionId}/feedback`,
       )
-      setFeedbackSession({ ...session, existing: response.data.data })
+      const existing = response.data.data
+      if (existing) markFeedbackSubmitted(session.sessionId)
+      setFeedbackSession({ ...session, existing })
     } catch (err) {
       setErrorMsg(axios.isAxiosError(err)
-        ? (err.response?.data?.detail ?? err.response?.data?.message ?? 'Could not load feedback.')
+        ? (err.response?.data?.error ?? err.response?.data?.detail ?? err.response?.data?.message ?? 'Could not load feedback.')
         : 'Could not load feedback.')
     } finally {
       setFeedbackLoadingId(null)
@@ -396,14 +395,31 @@ export function LearnerDashboard() {
     const ctrl = new AbortController()
     const { signal } = ctrl
 
+    void api.get<{ data: number[] }>('/learner/feedback/session-ids', { signal })
+      .then(({ data }) => {
+        if (signal.aborted) return
+        setFeedbackStatus(previous => ({
+          loaded: true,
+          submittedIds: new Set([...previous.submittedIds, ...data.data]),
+        }))
+      })
+      .catch(() => {
+        // The per-session lookup still works if status labels cannot be loaded.
+      })
+
     Promise.all([
       api.get<{ data: DashboardSummary }>('/learner/dashboard',        { signal }),
-      api.get<{ data: HistorySession[] }>('/learner/sessions/history', { signal }),
+      api.get<{ data: HistorySession[] }>('/learner/sessions/upcoming', { signal }),
+      api.get<{ data: HistorySession[] }>('/learner/sessions/ongoing', { signal }),
+      api.get<{ data: HistorySession[] }>('/learner/sessions/completed', { signal }),
       api.get<{ data: EnrolledCohort[] }>('/learner/my-cohorts',       { signal }),
     ])
-      .then(([dashRes, histRes, cohortsRes]) => {
+      .then(([dashRes, upcomingRes, ongoingRes, completedRes, cohortsRes]) => {
+        if (signal.aborted) return
         setSummary(dashRes.data.data)
-        setHistory(histRes.data.data)
+        setUpcoming(upcomingRes.data.data)
+        setOngoing(ongoingRes.data.data)
+        setCompleted(completedRes.data.data)
         setCohorts(cohortsRes.data.data)
         setPageState('ok')
       })
@@ -428,7 +444,7 @@ export function LearnerDashboard() {
           <h1>My trainings</h1>
           <p>Your progress, history and certificates in one place.</p>
         </header>
-        <p className="my-trainings__empty">Loading your trainings…</p>
+        <Spinner label="Loading your trainings" />
       </div>
     )
   }
@@ -445,16 +461,13 @@ export function LearnerDashboard() {
     )
   }
 
-  const upcoming     = summary?.upcomingSessions ?? []
   const hours        = formatHours(summary?.totalLearningHours ?? null)
   const enrolled     = summary?.totalRegisteredCourses ?? 0
-  const hasApiHistory = history.length > 0
-
-  const certificates = history.filter(session => session.status === 'COMPLETED')
+  const certificates = completed
   const stats = [
-    { icon: Clock3,       value: hours,                                          label: 'Hours attended'    },
-    { icon: CheckCircle2, value: hasApiHistory ? String(history.length) : '4',  label: 'Sessions attended' },
-    { icon: Flame,        value: enrolled > 0  ? String(enrolled)       : '3',  label: 'Week streak'       },
+    { icon: Clock3,       value: hours,                                          label: 'Registered hours'    },
+    { icon: CheckCircle2, value: String(completed.length), label: 'Sessions completed' },
+    { icon: BookOpen,     value: String(enrolled),       label: 'Registered tracks' },
     { icon: Award,        value: String(certificates.length),                     label: 'Certificates'      },
   ]
 
@@ -495,19 +508,21 @@ export function LearnerDashboard() {
               const { day, month } = formatDay(s.startAt)
               return (
                 <article key={s.sessionId} className="my-trainings__row">
-                  <span className="my-trainings__date my-trainings__date--onsite">
+                  <span className={s.trainingMode === 'ONLINE' ? 'my-trainings__date my-trainings__date--online' : 'my-trainings__date my-trainings__date--onsite'}>
                     <strong>{day}</strong>
                     <small>{month}</small>
                   </span>
                   <div className="my-trainings__row-info">
                     <Link
-                      to={`${paths.learner}/tracks/${s.courseId}/sessions/${s.sessionId}?from=trainings`}
+                      to={s.cohort
+                        ? `${paths.learner}/tracks/${s.cohort.id}/sessions/${s.sessionId}?from=trainings`
+                        : `${paths.learner}/catalog/${s.sessionId}?from=trainings`}
                       style={{ textDecoration: 'none', color: 'inherit' }}
                     >
-                      <h3 style={{ margin: 0 }}>{s.sessionTitle}</h3>
+                      <h3 style={{ margin: 0 }}>{s.title}</h3>
                     </Link>
                     <p>
-                      <span>{s.courseTitle}</span>
+                      <span>{s.cohort?.title ?? 'Standalone event'}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatDate(s.startAt)}</span>
                       {s.venue && <><span aria-hidden="true">·</span><span>{s.venue}</span></>}
@@ -521,19 +536,39 @@ export function LearnerDashboard() {
         </CardBody>
       </Card>
 
-      {/* ── Attended — API history when available, hardcoded fallback otherwise ── */}
+      {/* ── Ongoing sessions ── */}
+      <Card>
+        <CardHeader title="Ongoing" action={<span className="my-trainings__muted">{ongoing.length} in progress</span>} />
+        <CardBody className="my-trainings__list">
+          {ongoing.length === 0 ? <p className="my-trainings__empty">No sessions are ongoing.</p> : ongoing.map(s => (
+            <article key={s.sessionId} className="my-trainings__row">
+              <div className="my-trainings__row-info">
+                <Link to={s.cohort
+                  ? `${paths.learner}/tracks/${s.cohort.id}/sessions/${s.sessionId}?from=trainings`
+                  : `${paths.learner}/catalog/${s.sessionId}?from=trainings`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                  <h3 style={{ margin: 0 }}>{s.title}</h3>
+                </Link>
+                <p>{s.cohort?.title ?? 'Standalone event'} · {formatDate(s.startAt)}{s.venue ? ` · ${s.venue}` : ''}</p>
+              </div>
+              <span className="my-trainings__pill">Ongoing</span>
+            </article>
+          ))}
+        </CardBody>
+      </Card>
+
+      {/* ── Completed sessions ── */}
       <Card>
         <CardHeader
-          title="Attended"
+          title="Completed sessions"
           action={
             <span className="my-trainings__muted">
-              {hasApiHistory ? `${history.length} sessions` : 'QR-verified history'}
+              {`${completed.length} sessions`}
             </span>
           }
         />
         <CardBody className="my-trainings__list">
-          {hasApiHistory ? (
-            history.map(s => {
+          {completed.length > 0 ? (
+            completed.map(s => {
               const { day, month } = formatDay(s.startAt)
               const isOnline = s.trainingMode === 'ONLINE'
               const to = s.cohort
@@ -551,7 +586,7 @@ export function LearnerDashboard() {
                     </Link>
                     <p>
                       {s.cohort && <><span>{s.cohort.title}</span><span aria-hidden="true">·</span></>}
-                      <span>{isOnline ? 'Online' : s.location?.name ?? s.venue ?? 'In person'}</span>
+                      <span>{isOnline ? 'Online' : s.venue ?? s.location?.name ?? 'In person'}</span>
                     </p>
                   </div>
                   <div className="my-trainings__actions">
@@ -563,14 +598,17 @@ export function LearnerDashboard() {
                     <button
                       type="button"
                       className="my-trainings__btn my-trainings__btn--primary"
+                      disabled={feedbackLoadingId !== null}
                       onClick={() => void openFeedback({
                         sessionId: s.sessionId,
                         title: s.title,
                         date: formatDay(s.startAt).day + ' ' + formatDay(s.startAt).month,
-                        venue: isOnline ? 'Online' : s.location?.name ?? s.venue ?? '',
+                        venue: isOnline ? 'Online' : s.venue ?? s.location?.name ?? '',
                       })}
                     >
-                      {feedbackLoadingId === s.sessionId ? 'Loading…' : 'Feedback'}
+                      {feedbackLoadingId === s.sessionId
+                        ? <Spinner label="Loading feedback" inline />
+                        : feedbackLabel(s.sessionId)}
                     </button>
                     {s.status === 'COMPLETED' && (
                       <button
@@ -585,45 +623,7 @@ export function LearnerDashboard() {
                 </article>
               )
             })
-          ) : (
-            FALLBACK_ATTENDED.map(t => (
-              <article key={t.id} className="my-trainings__row">
-                <span className={`my-trainings__date my-trainings__date--${t.mode}`}>
-                  <strong>{t.day}</strong>
-                  <small>{t.month}</small>
-                </span>
-                <div className="my-trainings__row-info">
-                  <h3>{t.title}</h3>
-                  <p>
-                    <span>{t.time}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{t.venue}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{t.mode === 'online' ? 'Online' : 'On site'}</span>
-                  </p>
-                </div>
-                <div className="my-trainings__actions">
-                  <button
-                    type="button"
-                    className="my-trainings__btn"
-                    onClick={() => setMaterialsSession({ title: t.title, materials: [] })}
-                  >Materials</button>
-                  <button
-                    type="button"
-                    className="my-trainings__btn my-trainings__btn--primary"
-                    onClick={() => void openFeedback({
-                      sessionId: t.id,
-                      title: t.title,
-                      date: `${t.day} ${t.month}`,
-                      venue: t.venue,
-                    })}
-                  >
-                    {feedbackLoadingId === t.id ? 'Loading…' : 'Feedback'}
-                  </button>
-                </div>
-              </article>
-            ))
-          )}
+          ) : <p className="my-trainings__empty">No completed sessions yet.</p>}
         </CardBody>
       </Card>
 
@@ -667,7 +667,7 @@ export function LearnerDashboard() {
         </Card>
       )}
 
-      {/* ── Certificates — hardcoded fallback preserved ── */}
+      {/* ── Certificates ── */}
       <Card>
         <CardHeader
           title="Certificates"
@@ -695,23 +695,12 @@ export function LearnerDashboard() {
         </CardBody>
       </Card>
 
-      {/* ── Skills — hardcoded fallback preserved ── */}
-      <Card>
-        <CardHeader title="Skills gained" />
-        <CardBody className="my-trainings__skills">
-          {FALLBACK_SKILLS.map(s => (
-            <span key={s} className="my-trainings__skill">
-              <Check size={12} aria-hidden="true" />{s}
-            </span>
-          ))}
-        </CardBody>
-      </Card>
-
       {/* ── Feedback modal ── */}
       {feedbackSession && (
         <FeedbackModal
           session={feedbackSession}
           onClose={() => setFeedbackSession(null)}
+          onSubmitted={markFeedbackSubmitted}
         />
       )}
       {materialsSession && (

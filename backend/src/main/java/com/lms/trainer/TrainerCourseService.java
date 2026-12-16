@@ -7,14 +7,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.lms.auth.UserAccount;
+import com.lms.auth.User;
 import com.lms.course.Course;
 import com.lms.course.CourseContentRepository;
 import com.lms.course.CourseRepository;
 import com.lms.course.CourseResponse;
 import com.lms.course.CourseStatus;
 import com.lms.course.TrainingMode;
-import com.lms.enrollment.EnrollmentRepository;
+import com.lms.learner.EnrollmentRepository;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.location.LocationRepository;
 import com.lms.session.TrainingSessionRepository;
@@ -42,7 +42,7 @@ public class TrainerCourseService {
     }
 
     @Transactional
-    public CourseResponse create(UserAccount trainer, CourseRequest request) {
+    public CourseResponse create(User trainer, CourseRequest request) {
         Course course = Course.create();
         course.setTrainer(trainer);
         apply(course, request);
@@ -52,7 +52,7 @@ public class TrainerCourseService {
     }
 
     @Transactional(readOnly = true)
-    public List<CourseResponse> list(UserAccount trainer, CourseStatus status) {
+    public List<CourseResponse> list(User trainer, CourseStatus status) {
         List<Course> found = status == null
                 ? courses.findByTrainer_IdOrderByCreatedAtDescIdDesc(trainer.getId())
                 : courses.findByTrainer_IdAndStatusOrderByCreatedAtDescIdDesc(trainer.getId(), status);
@@ -60,12 +60,12 @@ public class TrainerCourseService {
     }
 
     @Transactional(readOnly = true)
-    public CourseResponse get(UserAccount trainer, Long courseId) {
+    public CourseResponse get(User trainer, Long courseId) {
         return CourseResponse.from(access.requireOwned(trainer, courseId));
     }
 
     @Transactional
-    public CourseResponse update(UserAccount trainer, Long courseId, CourseRequest request) {
+    public CourseResponse update(User trainer, Long courseId, CourseRequest request) {
         Course course = access.requireEditable(trainer, courseId);
         boolean modeChanged = request.trainingMode() != course.getTrainingMode();
         if (modeChanged && contents.countByCourse_Id(courseId) > 0) {
@@ -80,20 +80,20 @@ public class TrainerCourseService {
     }
 
     @Transactional
-    public CourseResponse changeStatus(UserAccount trainer, Long courseId, CourseStatus status) {
+    public CourseResponse changeStatus(User trainer, Long courseId, CourseStatus status) {
         Course course = access.requireOwned(trainer, courseId);
         course.setStatus(status);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
     @Transactional
-    public CourseResponse changeProgress(UserAccount trainer, Long courseId, ProgressStatus status) {
+    public CourseResponse changeProgress(User trainer, Long courseId, ProgressStatus status) {
         Course course = access.requireEditable(trainer, courseId);
         course.setProgressStatus(status);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
      @Transactional
-    public void delete(UserAccount trainer, Long courseId) {
+    public void delete(User trainer, Long courseId) {
         Course course = access.requireOwned(trainer, courseId);
         if (sessions.countByCourse_Id(courseId) > 0 || contents.countByCourse_Id(courseId) > 0
                 || enrollments.countByCourse_Id(courseId) > 0) {

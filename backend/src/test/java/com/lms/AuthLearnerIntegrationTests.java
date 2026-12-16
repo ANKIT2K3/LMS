@@ -14,7 +14,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "app.cors.allowed-origins=https://learner.example.test, http://localhost:5173")
 class AuthLearnerIntegrationTests {
     @Autowired AuthService auth;
     @Autowired UserRepo users;
@@ -64,15 +65,21 @@ class AuthLearnerIntegrationTests {
 
     @Test
     void demoLoginUsesTheExistingSeededProfileAndRejectsInvalidTokens() throws Exception {
-        Long learnerId = jdbc.queryForObject("SELECT user_id FROM users WHERE email = 'sohel@example.com'", Long.class);
+        String email = jdbc.queryForObject("""
+                SELECT email FROM users
+                WHERE email IN ('rahul@example.com', 'sohel@example.com')
+                ORDER BY email
+                LIMIT 1
+                """, String.class);
+        Long learnerId = jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, email);
         jdbc.update("""
                 INSERT INTO enrollments (learner_id, course_id)
                 SELECT ?, course_id FROM courses WHERE title = 'Java Basics'
                 ON CONFLICT (learner_id, course_id) DO NOTHING
                 """, learnerId);
         LoginRequest login = new LoginRequest();
-        login.setEmail("sohel@example.com");
-        login.setPassword("sohel@example.com");
+        login.setEmail(email);
+        login.setPassword(email);
         login.setRole(Role.LEARNER);
         AuthResponse response = auth.login(login);
         assertEquals(learnerId, users.findByEmail(login.getEmail()).orElseThrow().getId());
@@ -81,6 +88,65 @@ class AuthLearnerIntegrationTests {
         assertTrue(courses.body().contains("Java Basics"), courses.body());
         assertEquals(401, call("/api/learner/dashboard", "invalid", false).statusCode());
         assertEquals(200, call("/api/health", null, false).statusCode());
+    }
+
+    @Test
+    void submittedFeedbackSessionIdsBelongToTheSignedInLearner() throws Exception {
+        String token = registerLearner();
+        String otherToken = registerLearner();
+        Long sessionId = jdbc.queryForObject("SELECT min(session_id) FROM sessions WHERE course_id IS NULL", Long.class);
+        String feedbackIds = "/api/learner/feedback/session-ids";
+        String feedback = "/api/learner/sessions/" + sessionId + "/feedback";
+        assertTrue(call(feedbackIds, token, false).body().contains("\"data\":[]"));
+        assertEquals(401, call(feedbackIds, null, false).statusCode());
+        assertEquals(201, call("/api/learner/events/" + sessionId + "/enroll", token, true).statusCode());
+
+        var submit = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + feedback))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""
+                        {"rating":5,"comment":"Helpful session"}
+                        """)).build();
+        HttpClient client = HttpClient.newHttpClient();
+        assertEquals(200, client.send(submit, HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(409, client.send(submit, HttpResponse.BodyHandlers.ofString()).statusCode());
+
+        HttpResponse<String> submitted = call(feedbackIds, token, false);
+        assertEquals(200, submitted.statusCode(), submitted.body());
+        assertTrue(submitted.body().contains("\"data\":[" + sessionId + "]"), submitted.body());
+        HttpResponse<String> other = call(feedbackIds, otherToken, false);
+        assertEquals(200, other.statusCode(), other.body());
+        assertTrue(other.body().contains("\"data\":[]"), other.body());
+    }
+
+    @Test
+    void corsPreflightAllowsOnlyConfiguredOrigins() throws Exception {
+        for (String origin : new String[]{"https://learner.example.test", "http://localhost:5173"}) {
+            HttpResponse<String> allowed = preflight(origin);
+            assertEquals(200, allowed.statusCode());
+            assertEquals(origin, allowed.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+        }
+        HttpResponse<String> denied = preflight("https://unlisted.example.test");
+        assertEquals(403, denied.statusCode());
+        assertTrue(denied.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+    }
+
+    private String registerLearner() {
+        RegisterRequest request = new RegisterRequest();
+        request.setFullName("Feedback Learner");
+        request.setEmail("feedback-" + UUID.randomUUID() + "@example.com");
+        request.setPassword("Integration-password-123");
+        request.setRole(Role.LEARNER);
+        return auth.register(request).getToken();
+    }
+
+    private HttpResponse<String> preflight(String origin) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/learner/feedback/session-ids"))
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "Authorization")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> call(String path, String token, boolean post) throws Exception {

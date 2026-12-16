@@ -1,30 +1,36 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { BookOpen, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { paths } from '@/app/paths'
-import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Input, Spinner } from '@/components/ui'
 import { api } from '@/services/api'
 import { CohortForm, statusTone } from './CohortForm'
 import type { Cohort, CohortStatus, Location } from './CohortForm'
-import { COHORTS, PROGRESS_VALUES, apiMessage, label } from './trainer-utils'
+import { COHORTS, PROGRESS_VALUES, apiMessage, formatDate, label } from './trainer-utils'
 import type { EnrollmentRow, ProgressStatus } from './trainer-utils'
 import './trainer-extras.css'
+import './trainer-catalog.css'
 
-/** My cohorts: one card per cohort. Click a card to open its own details page (/trainer/cohorts/:id). */
+
 export function TrainerCohortsPage() {
   const [items, setItems] = useState<Cohort[]>([])
   const [locations, setLocations] = useState<Location[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [locationsError, setLocationsError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Cohort | null>(null)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [mode, setMode] = useState('')
+  const [saving, setSaving] = useState<number | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true); setError('')
+    setLoading(true)
+    setError('')
     try {
-      const [cohorts, places] = await Promise.all([api.get<Cohort[]>(COHORTS), api.get<Location[]>('/locations')])
-      setItems(Array.isArray(cohorts.data) ? cohorts.data : [])
-      setLocations(Array.isArray(places.data) ? places.data : [])
+      const { data } = await api.get<Cohort[]>(COHORTS)
+      setItems(data)
     } catch (e) {
       setError(apiMessage(e))
     } finally {
@@ -33,49 +39,142 @@ export function TrainerCohortsPage() {
   }, [])
   useEffect(() => { void load() }, [load])
 
-  const openForm = (cohort?: Cohort) => { setEditing(cohort ?? null); setShowForm(true) }
+  useEffect(() => {
+    const controller = new AbortController()
+    void api.get<Location[]>('/trainer/locations', { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setLocations(data) })
+      .catch(() => {
+        if (!controller.signal.aborted) setLocationsError('Locations could not be loaded. Refresh the page to select an offline location.')
+      })
+    return () => controller.abort()
+  }, [])
 
-  const changeStatus = async (cohort: Cohort, status: CohortStatus) => {
-    if (status === 'ARCHIVED' && !window.confirm(`Archive cohort “${cohort.title}”? It will disappear from the catalogue and become read-only.`)) return
-    setError('')
-    try { await api.patch(`${COHORTS}/${cohort.id}/status`, { status }); await load() } catch (e) { setError(apiMessage(e)) }
+  function openForm(cohort?: Cohort) {
+    setEditing(cohort ?? null)
+    setShowForm(true)
   }
 
-  const remove = async (cohort: Cohort) => {
-    if (!window.confirm(`Delete cohort “${cohort.title}”? Cohorts with sessions, content or learners must be archived instead.`)) return
+  async function updateCohort(cohort: Cohort, nextStatus?: CohortStatus) {
+    if (nextStatus === 'ARCHIVED' && !window.confirm('Archive “' + cohort.title + '”? Learners will no longer see it in the catalog.')) return
+    if (!nextStatus && !window.confirm('Delete “' + cohort.title + '”? Cohorts with sessions, content or learners must be archived instead.')) return
+
+    setSaving(cohort.id)
     setError('')
-    try { await api.delete(`${COHORTS}/${cohort.id}`); await load() } catch (e) { setError(apiMessage(e)) }
+    try {
+      const endpoint = COHORTS + '/' + cohort.id
+      if (nextStatus) await api.patch(endpoint + '/status', { status: nextStatus })
+      else await api.delete(endpoint)
+      await load()
+    } catch (e) {
+      setError(apiMessage(e))
+    } finally {
+      setSaving(null)
+    }
   }
 
-  return <div className="workspace-stack trainer-page">
-    <header className="workspace-intro trainer-sessions-page__header">
-      <div><h1>My cohorts</h1><p>Create, publish and manage your training cohorts. Open a cohort to see its content, sessions and learners.</p></div>
-      <Button onClick={() => openForm()}><Plus size={16} /> Create cohort</Button>
-    </header>
-    {error && <p className="trainer-workflow-message trainer-workflow-message--error" role="alert">{error}</p>}
+  const term = search.trim().toLowerCase()
+  const filtered = items.filter((cohort) =>
+    (!mode || cohort.trainingMode === mode) && (!status || cohort.status === status) &&
+    [cohort.title, cohort.description, cohort.location?.name].some((value) => value?.toLowerCase().includes(term)),
+  )
+  const hasFilters = Boolean(term || mode || status)
 
-    {showForm && <CohortForm key={editing?.id ?? 'new'} cohort={editing} locations={locations}
-      onCancel={() => setShowForm(false)} onSaved={() => { setShowForm(false); void load() }} />}
+  return (
+    <div className="workspace-stack trainer-page">
+      <header className="workspace-intro trainer-sessions-page__header">
+        <div><h1>My cohorts</h1><p>Manage sessions, learning content and enrollment for your cohorts.</p></div>
+        <Button aria-expanded={showForm} onClick={() => openForm()}><Plus size={16} /> Create cohort</Button>
+      </header>
 
-    {loading ? <p>Loading cohorts…</p> : items.length === 0
-      ? <Card><CardBody>No cohorts found. Create your first cohort.</CardBody></Card>
-      : <div className="trainer-cohort-grid">{items.map((c) => <Card key={c.id}><CardBody>
-        <Link className="trainer-cohort-open" to={`${paths.trainer}/cohorts/${c.id}`} aria-label={`Open ${c.title}`}>
-          <span className="trainer-cohort-icon"><BookOpen /></span>
-          <strong>{c.title}</strong>
-          <span>{c.description || 'No description provided'}</span>
-          <span className="trainer-cohort-tags"><Badge>{c.trainingMode}</Badge><Badge tone={statusTone(c.status)}>{c.status}</Badge></span>
-        </Link>
-        <div className="trainer-cohort-actions">
-          <Button variant="lite" onClick={() => openForm(c)} disabled={c.status === 'ARCHIVED'}><Pencil size={14} /> Edit</Button>
-          {c.status === 'DRAFT' && <Button variant="lite" onClick={() => void changeStatus(c, 'PUBLISHED')}>Publish</Button>}
-          {c.status === 'PUBLISHED' && <Button variant="lite" onClick={() => void changeStatus(c, 'DRAFT')}>Unpublish</Button>}
-          {c.status !== 'ARCHIVED' && <Button variant="lite" onClick={() => void changeStatus(c, 'ARCHIVED')}>Archive</Button>}
-          {c.status === 'ARCHIVED' && <Button variant="lite" onClick={() => void changeStatus(c, 'DRAFT')}>Restore</Button>}
-          <Button variant="lite" onClick={() => void remove(c)}><Trash2 size={14} /> Delete</Button>
+      {error && (
+        <div className="trainer-dashboard__error" role="alert">
+          <span>{error}</span>
+          <Button variant="lite" size="small" onClick={() => void load()}>Reload cohorts</Button>
         </div>
-      </CardBody></Card>)}</div>}
-  </div>
+      )}
+
+      {showForm && (
+        <>
+          {locationsError && <p className="trainer-workflow-message" role="status">{locationsError}</p>}
+          <CohortForm key={editing?.id ?? 'new'} cohort={editing} locations={locations}
+            onCancel={() => setShowForm(false)} onSaved={() => { setShowForm(false); void load() }} />
+        </>
+      )}
+
+      <div className="trainer-catalog-filters trainer-catalog-filters--standalone">
+        <Input type="search" label="Search cohorts" leading={<Search size={16} />} value={search}
+          onChange={(event) => setSearch(event.target.value)} placeholder="Cohort or location" />
+        <div className="trainer-catalog-select">
+            <label htmlFor="cohort-filter-mode">Training mode</label>
+            <select id="cohort-filter-mode" value={mode} onChange={(event) => setMode(event.target.value)}>
+            <option value="">All modes</option>
+            <option value="ONLINE">Online</option>
+            <option value="OFFLINE">Classroom</option>
+          </select>
+        </div>
+        <div className="trainer-catalog-select">
+            <label htmlFor="cohort-filter-status">Status</label>
+            <select id="cohort-filter-status" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="">All statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="ARCHIVED">Archived</option>
+          </select>
+        </div>
+      </div>
+
+      {loading ? <Spinner label="Loading cohorts" /> : filtered.length > 0 ? (
+        <>
+          <p className="trainer-catalog-count" role="status">{filtered.length} {filtered.length === 1 ? 'cohort' : 'cohorts'}</p>
+          <div className="trainer-cohort-grid">
+            {filtered.map((cohort) => (
+              <Card key={cohort.id} className="trainer-catalog-cohort">
+                <CardBody>
+                  <Link className="trainer-cohort-open" to={paths.trainer + '/cohorts/' + cohort.id}>
+                    <span className="trainer-cohort-icon"><BookOpen size={19} aria-hidden="true" /></span>
+                    <strong>{cohort.title}</strong>
+                    {cohort.description && <span className="trainer-catalog-cohort__description">{cohort.description}</span>}
+                    <span className="trainer-cohort-tags">
+                      <Badge>{cohort.trainingMode === 'OFFLINE' ? 'Classroom' : 'Online'}</Badge>
+                      <Badge tone={statusTone(cohort.status)}>{label(cohort.status)}</Badge>
+                    </span>
+                    {(cohort.startDate || cohort.location) && (
+                      <span>{[cohort.startDate && formatDate(cohort.startDate), cohort.location?.name].filter(Boolean).join(' · ')}</span>
+                    )}
+                  </Link>
+                  <div className="trainer-cohort-actions">
+                    <Button size="small" variant="lite" disabled={saving !== null || cohort.status === 'ARCHIVED'}
+                      onClick={() => openForm(cohort)}><Pencil size={14} /> Edit</Button>
+                    {cohort.status === 'DRAFT' && <Button size="small" variant="lite" disabled={saving !== null}
+                      onClick={() => void updateCohort(cohort, 'PUBLISHED')}>Publish</Button>}
+                    {cohort.status === 'PUBLISHED' && <Button size="small" variant="lite" disabled={saving !== null}
+                      onClick={() => void updateCohort(cohort, 'DRAFT')}>Unpublish</Button>}
+                    <Button size="small" variant="lite" disabled={saving !== null}
+                      onClick={() => void updateCohort(cohort, cohort.status === 'ARCHIVED' ? 'DRAFT' : 'ARCHIVED')}>
+                      {cohort.status === 'ARCHIVED' ? 'Restore' : 'Archive'}
+                    </Button>
+                    <Button size="small" variant="lite" disabled={saving !== null}
+                      onClick={() => void updateCohort(cohort)}><Trash2 size={14} /> Delete</Button>
+                  </div>
+                </CardBody>
+              </Card>
+            ))}
+          </div>
+        </>
+      ) : !error && (
+        <Card><CardBody>
+          <div className="trainer-catalog-empty">
+            <p role="status">{hasFilters ? 'No cohorts match your filters.' : 'You haven’t created any cohorts yet.'}</p>
+            {hasFilters && <Button variant="lite" size="small" onClick={() => {
+              setSearch('')
+              setMode('')
+              setStatus('')
+            }}>Clear filters</Button>}
+          </div>
+        </CardBody></Card>
+      )}
+    </div>
+  )
 }
 
 export function TrainerProgressPage() {

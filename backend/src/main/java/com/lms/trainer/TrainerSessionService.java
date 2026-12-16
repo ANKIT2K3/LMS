@@ -24,14 +24,14 @@ public class TrainerSessionService {
                         s.getCourseId(),       // nullable — null for standalone sessions
                         s.getTitle(),
                         s.getDescription(),
-                        s.getTrainingMode(),
+                        s.getTrainingMode().name(),
                         s.getVenue(),
                         s.getStartAt(),
                         s.getEndAt(),
                         s.getCapacity(),
                         s.getDurationHours(),
-                        s.getProgressStatus(),
-                        s.getStatus()))
+                        s.getProgressStatus().name(),
+                        s.getStatus().name()))
                 .toList();
     }
 
