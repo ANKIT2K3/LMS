@@ -1,19 +1,82 @@
 package com.lms.learner;
 
+import com.lms.enrollment.CourseProgressCount;
+import com.lms.enrollment.ProgressStatusCount;
 import java.math.BigDecimal;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.repository.query.Param;
 import java.util.List;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
 public interface EnrollmentRepository extends Repository<Enrollment, Long> {
 
-    Enrollment save(Enrollment enrollment);
+    Enrollment saveAndFlush(Enrollment enrollment);
+
+    void delete(Enrollment enrollment);
+    long countByCourse_Id(Long courseId);
+
+    /** An enrollment in one of the trainer's cohorts OR in one of the trainer's events. */
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    @Query("""
+            SELECT e FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE e.id = :id AND (c.trainer.id = :trainerId OR s.trainerId = :trainerId)
+            """)
+    Optional<Enrollment> findOwned(@Param("id") Long id, @Param("trainerId") Long trainerId);
+
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    @Query("""
+            SELECT e FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE c.trainer.id = :trainerId OR s.trainerId = :trainerId
+            ORDER BY e.enrolledAt DESC, e.id DESC
+            """)
+    List<Enrollment> findAllForTrainer(@Param("trainerId") Long trainerId);
+
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    List<Enrollment> findByCourse_IdOrderByEnrolledAtDescIdDesc(Long courseId);
+
+    @EntityGraph(attributePaths = {"course", "session", "learner"})
+    List<Enrollment> findBySession_IdOrderByEnrolledAtDescIdDesc(Long sessionId);
+
+    long countBySession_Id(Long sessionId);
+
+    @Query("""
+            SELECT new com.lms.enrollment.ProgressStatusCount(e.progressStatus, COUNT(e))
+            FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE c.trainer.id = :trainerId OR s.trainerId = :trainerId
+            GROUP BY e.progressStatus
+            """)
+    List<ProgressStatusCount> progressCountsForTrainer(@Param("trainerId") Long trainerId);
+
+    @Query("""
+            SELECT COUNT(DISTINCT e.learner.id)
+            FROM Enrollment e LEFT JOIN e.course c LEFT JOIN e.session s
+            WHERE c.trainer.id = :trainerId OR s.trainerId = :trainerId
+            """)
+    long distinctLearnersForTrainer(@Param("trainerId") Long trainerId);
+
+    @Query("""
+            SELECT new com.lms.enrollment.CourseProgressCount(c.id, c.title, e.progressStatus, COUNT(e))
+            FROM Enrollment e JOIN e.course c
+            WHERE c.trainer.id = :trainerId
+            GROUP BY c.id, c.title, e.progressStatus
+            """)
+    List<CourseProgressCount> courseProgressForTrainer(@Param("trainerId") Long trainerId);
+
+    @Query("""
+            SELECT new com.lms.enrollment.CourseProgressCount(s.id, s.title, e.progressStatus, COUNT(e))
+            FROM Enrollment e JOIN e.session s
+            WHERE s.trainerId = :trainerId
+            GROUP BY s.id, s.title, e.progressStatus
+            """)
+    List<CourseProgressCount> eventProgressForTrainer(@Param("trainerId") Long trainerId);
 
     // ── Existence checks ──────────────────────────────────────────────────────
 
-    boolean existsByLearnerIdAndCourseId(Long learnerId, Long courseId);
+    boolean existsByLearner_IdAndCourse_Id(Long learnerId, Long courseId);
 
-    boolean existsByLearnerIdAndSessionId(Long learnerId, Long sessionId);
+    boolean existsByLearner_IdAndSession_Id(Long learnerId, Long sessionId);
 
     // ── Enrolled cohorts for a learner ────────────────────────────────────────
     @Query(value = """
@@ -54,7 +117,7 @@ public interface EnrollmentRepository extends Repository<Enrollment, Long> {
             """, nativeQuery = true)
     long countByLearnerId(Long learnerId);
 
-    // ── Upcoming sessions for dashboard (cohort + direct, next 10) ───────────
+    // ── Active enrolled sessions for My Trainings (cohort + direct) ───────────
     @Query(value = """
             SELECT s.session_id,
                    s.course_id,
@@ -76,10 +139,9 @@ public interface EnrollmentRepository extends Repository<Enrollment, Long> {
                     WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
                 )
             )
-              AND s.status   = 'SCHEDULED'
-              AND s.start_at > NOW()
+              AND s.status NOT IN ('CANCELLED', 'COMPLETED')
+              AND s.end_at > NOW()
             ORDER BY s.start_at ASC
-            LIMIT 10
             """, nativeQuery = true)
     List<UpcomingSessionRow> findUpcomingSessionsByLearnerId(Long learnerId);
 }

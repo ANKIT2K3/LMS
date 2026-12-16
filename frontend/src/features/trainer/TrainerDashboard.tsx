@@ -222,10 +222,36 @@ export function TrainerHistoryPage() {
 }
 
 export function TrainerProfilePage() {
-  const { user, isPreview } = useAuth()
-  const [profile,setProfile]=useState<{userId:number;fullName:string;email:string;role:string}|null>(null)
-  const [error,setError]=useState('')
-  useEffect(()=>{api.get('/trainer/profile').then(({data})=>setProfile(data)).catch(e=>setError(errorText(e)))},[])
-  const name=profile?.fullName||user?.name||'Trainer'
-  return <div className="workspace-stack trainer-page"><header className="workspace-intro"><h1>My Profile</h1><p>Trainer profile information fetched from your account.</p></header><section className="trainer-profile-card"><div className="trainer-profile-head"><span className="trainer-profile-avatar">{name.trim().charAt(0).toUpperCase()||'T'}</span><div><h2>{name}</h2><p>Trainer account</p></div></div><div className="trainer-profile-details"><div><span>Full Name</span><strong>{name}</strong></div><div><span>Email address</span><strong>{profile?.email||'Not available'}</strong></div><div><span>Account ID</span><strong>{profile?.userId||user?.id||'—'}</strong></div><div><span>Role</span><strong>{profile?.role||'TRAINER'}</strong></div></div>{error&&<p className="trainer-profile-note" role="alert">{error}</p>}{isPreview&&<p className="trainer-profile-note">Development preview account</p>}</section></div>
+  const { user } = useAuth()
+  const [profile, setProfile] = useState<{ userId: number; fullName: string; email: string; role: string } | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void api.get<NonNullable<typeof profile>>('/trainer/profile', { signal: controller.signal })
+      .then(({ data }) => setProfile(data))
+      .catch(e => {
+        if (!controller.signal.aborted) setError(errorText(e))
+      })
+    return () => controller.abort()
+  }, [])
+
+  const name = profile?.fullName ?? user?.name ?? 'Trainer'
+  return (
+    <div className="workspace-stack trainer-page">
+      <header className="workspace-intro"><h1>My profile</h1></header>
+      <section className="trainer-profile-card">
+        <div className="trainer-profile-head">
+          <span className="trainer-profile-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase() || 'T'}</span>
+          <div><h2>{name}</h2><p>Trainer account</p></div>
+        </div>
+        <div className="trainer-profile-details">
+          <div><span>Email address</span><strong>{profile?.email ?? user?.email ?? user?.id ?? '—'}</strong></div>
+          <div><span>Account ID</span><strong>{profile?.userId ?? '—'}</strong></div>
+          <div><span>Role</span><strong>{profile?.role ?? 'TRAINER'}</strong></div>
+        </div>
+        {error && <p className="trainer-profile-note" role="alert">{error}</p>}
+      </section>
+    </div>
+  )
 }

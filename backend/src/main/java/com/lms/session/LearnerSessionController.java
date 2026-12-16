@@ -14,9 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Learner-scoped session and event endpoints — auth required.
  *
  * Events   = standalone sessions (direct enrollment, course_id IS NULL) → /api/learner/events/**
- * Sessions = cohort-linked sessions (via cohort enrollment)             → /api/learner/cohorts/upcoming
- * History  = all past sessions + events combined                        → /api/learner/sessions/history
- * Completed = all completed sessions + events combined                  → /api/learner/sessions/completed
+ * Upcoming and ongoing lists combine cohort and direct enrollments       → /api/learner/sessions/{upcoming,ongoing}
+ * Completed = sessions with status COMPLETED across both enrollment types
  */
 @RestController
 public class LearnerSessionController {
@@ -57,6 +56,24 @@ public class LearnerSessionController {
         return ApiResponse.of(message, data);
     }
 
+    /** Upcoming cohort sessions and standalone events for the learner. */
+    @GetMapping("/api/learner/sessions/upcoming")
+    public ApiResponse<List<SessionDetail>> upcomingSessions(
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        requireAuth(principal);
+        List<SessionDetail> data = service.getUpcomingSessions(principal.getAccount().getId());
+        return ApiResponse.of(data.isEmpty() ? "No upcoming sessions" : "Upcoming sessions loaded", data);
+    }
+
+    /** Currently running sessions, including standalone events. */
+    @GetMapping("/api/learner/sessions/ongoing")
+    public ApiResponse<List<SessionDetail>> ongoingSessions(
+            @AuthenticationPrincipal LmsUserDetails principal) {
+        requireAuth(principal);
+        List<SessionDetail> data = service.getOngoingSessions(principal.getAccount().getId());
+        return ApiResponse.of(data.isEmpty() ? "No ongoing sessions" : "Ongoing sessions loaded", data);
+    }
+
     /**
      * GET /api/learner/sessions/completed
      * All completed sessions and events across both cohort and direct enrollments.
@@ -74,8 +91,7 @@ public class LearnerSessionController {
 
     /**
      * GET /api/learner/sessions/history
-     * All past sessions and events (start_at < NOW) across both cohort and direct enrollments,
-     * ordered most recent first.
+     * Past sessions and events across both cohort and direct enrollments, ordered most recent first.
      */
     @GetMapping("/api/learner/sessions/history")
     public ApiResponse<List<SessionDetail>> sessionHistory(

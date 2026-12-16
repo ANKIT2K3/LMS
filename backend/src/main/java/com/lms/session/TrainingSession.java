@@ -22,21 +22,18 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
 /**
- * A session belonging to a course (cohort),
- * or a standalone event when course is null.
+ * A session. With a course it is a cohort session; with course == null it is a standalone EVENT.
  */
 @Entity
 @Getter
 @Setter
 @Table(name = "sessions")
 public class TrainingSession {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "session_id")
@@ -67,10 +64,6 @@ public class TrainingSession {
 
     @Column(length = 150)
     private String venue;
-
-    /** Nullable — only set for ONLINE sessions. */
-    @Column(name = "meeting_url", length = 500)
-    private String meetingUrl;
 
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
@@ -103,6 +96,9 @@ public class TrainingSession {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "meeting_url", length = 1000)
+    private String meetingLink;
+
     protected TrainingSession() {
     }
 
@@ -110,22 +106,9 @@ public class TrainingSession {
         return new TrainingSession();
     }
 
-    // ----- Compatibility methods -----
-
+    /** Null for events. Does not initialise the lazy course. */
     public Long getCourseId() {
         return course == null ? null : course.getId();
-    }
-
-    public Long getLocationId() {
-        return location == null ? null : location.getId();
-    }
-
-    public String getMeetingLink() {
-        return meetingUrl;
-    }
-
-    public void setMeetingLink(String meetingLink) {
-        this.meetingUrl = meetingLink;
     }
 
     public boolean isEvent() {

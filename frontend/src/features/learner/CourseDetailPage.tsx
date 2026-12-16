@@ -16,6 +16,7 @@ import {
   User,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { Spinner } from '@/components/ui'
 import './course-detail.css'
 
 interface TrainerInfo { id: number; name: string; email: string }
@@ -127,7 +128,7 @@ export function CourseDetailPage() {
   if (state.status === 'loading') {
     return (
       <main className="course-detail">
-        <p style={{ color: 'var(--color-text-secondary)' }}>Loading course…</p>
+        <Spinner label="Loading course" />
       </main>
     )
   }
@@ -202,7 +203,7 @@ export function CourseDetailPage() {
                 disabled={enrolling}
               >
                 <PlayCircle size={18} />
-                {enrolling ? 'Enrolling…' : 'Enroll now'}
+                {enrolling ? <Spinner label="Enrolling" inline /> : 'Enroll now'}
               </button>
             )}
 

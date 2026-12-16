@@ -64,7 +64,7 @@ export function TrainerCohortDetailPage() {
 
   useEffect(() => { void load() }, [load])
   useEffect(() => {
-    api.get<Location[]>('/locations').then(({ data }) => setLocations(Array.isArray(data) ? data : [])).catch(() => setLocations([]))
+    api.get<Location[]>('/trainer/locations').then(({ data }) => setLocations(Array.isArray(data) ? data : [])).catch(() => setLocations([]))
   }, [])
 
   const changeStatus = async (status: CohortStatus) => {

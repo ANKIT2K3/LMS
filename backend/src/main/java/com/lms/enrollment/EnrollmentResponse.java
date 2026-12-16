@@ -1,5 +1,6 @@
 package com.lms.enrollment;
 
+import com.lms.learner.Enrollment;
 import java.time.Instant;
 
 public record EnrollmentResponse(Long enrollmentId, String type, Long courseId, String courseTitle,

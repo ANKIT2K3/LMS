@@ -3,6 +3,7 @@ import axios from "axios";
 import { CalendarCheck, Camera, CheckCircle2, Clock, QrCode, ScanLine, ShieldCheck } from "lucide-react";
 import type { Html5Qrcode } from "html5-qrcode";
 import { useAuth } from "@/features/auth/AuthContext";
+import { Spinner } from "@/components/ui";
 import {
   attendanceError,
   fetchAttendanceHistory,
@@ -215,13 +216,15 @@ export function ScanAttendancePage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<ScanResult | null>(null);
   const [history, setHistory] = useState<LearnerHistory | null>(null);
+  const [historyError, setHistoryError] = useState("");
 
   const refreshHistory = useCallback(async (signal?: AbortSignal) => {
+    setHistoryError("");
     try {
       setHistory(await fetchAttendanceHistory(signal));
     } catch (e: unknown) {
       if (axios.isCancel(e)) return;
-      setError(attendanceError(e));
+      setHistoryError(attendanceError(e));
     }
   }, []);
 
@@ -350,7 +353,8 @@ export function ScanAttendancePage() {
               )}
             </div>
 
-            {!history && <p className="scan-history__empty">Loading attendance…</p>}
+            {historyError && <p className="scan-alert" role="alert">{historyError}</p>}
+            {!history && !historyError && <Spinner label="Loading attendance" />}
 
             {history && history.records.length === 0 && (
               <p className="scan-history__empty">

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Role } from '@/app/paths'
 import { onApiUnauthorized, setApiAccessToken } from '@/services/api'
 
-export interface AuthUser { id: string; name: string; role: Role }
+export interface AuthUser { id: string; name: string; email?: string; role: Role }
 export interface AuthSession { user: AuthUser; accessToken: string }
 type AuthState = {
   user: AuthUser | null

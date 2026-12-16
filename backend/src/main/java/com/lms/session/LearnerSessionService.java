@@ -97,11 +97,36 @@ public class LearnerSessionService {
                 .stream().map(r -> toDetail(r, List.of())).toList();
     }
 
+    /** Upcoming sessions across direct event and cohort enrollments. */
+    @Transactional(readOnly = true)
+    public List<SessionDetail> getUpcomingSessions(Long learnerId) {
+        return java.util.stream.Stream.concat(
+                        getUpcomingCohortSessions(learnerId).stream(),
+                        getUpcomingEvents(learnerId).stream())
+                .sorted(java.util.Comparator.comparing(SessionDetail::startAt))
+                .toList();
+    }
+
+    /** Sessions that have started and have not ended, across both enrollment types. */
+    @Transactional(readOnly = true)
+    public List<SessionDetail> getOngoingSessions(Long learnerId) {
+        return enrolledSessionDetails(learnerId).stream()
+                .filter(session -> "ONGOING".equals(session.status()))
+                .toList();
+    }
+
     // ── Learner — history & completed (all types) ─────────────────────────────
 
     /** All past sessions/events (start_at < NOW) across both direct and cohort enrollments. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getSessionHistory(Long learnerId) {
+        Instant now = Instant.now();
+        return enrolledSessionDetails(learnerId).stream()
+                .filter(session -> session.startAt() != null && session.startAt().isBefore(now))
+                .toList();
+    }
+
+    private List<SessionDetail> enrolledSessionDetails(Long learnerId) {
         List<SessionDetailRow> rows = sessions.findSessionHistoryForLearner(learnerId);
         Map<Long, List<MaterialInfo>> matsBySession = batchLoadMaterials(
                 rows.stream().map(SessionDetailRow::getSession_id).toList());
@@ -120,10 +145,10 @@ public class LearnerSessionService {
     // ── Mapper ────────────────────────────────────────────────────────────────
 
     private List<MaterialInfo> fetchMaterials(Long sessionId) {
-        return materials.findBySessionIdOrderBySortOrderAsc(sessionId)
+        return materials.findBySession_IdOrderBySortOrderAscIdAsc(sessionId)
                 .stream()
                 .map(m -> new MaterialInfo(m.getId(), m.getTitle(), m.getMaterialUrl(),
-                        m.getMaterialType(), m.getSortOrder()))
+                        m.getMaterialType().name(), m.getSortOrder()))
                 .toList();
     }
 
@@ -133,10 +158,10 @@ public class LearnerSessionService {
         return materials.findAllBySessionIds(sessionIds)
                 .stream()
                 .collect(Collectors.groupingBy(
-                        SessionMaterial::getSessionId,
+                        material -> material.getSession().getId(),
                         Collectors.mapping(
                                 m -> new MaterialInfo(m.getId(), m.getTitle(), m.getMaterialUrl(),
-                                        m.getMaterialType(), m.getSortOrder()),
+                                        m.getMaterialType().name(), m.getSortOrder()),
                                 Collectors.toList())));
     }
 

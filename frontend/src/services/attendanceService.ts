@@ -41,6 +41,22 @@ export interface AttendanceQrView {
   validForSeconds: number;
 }
 
+export interface TrainerSessionAttendance {
+  sessionId: number;
+  status: "SCHEDULED" | "ONGOING" | "COMPLETED" | "CANCELLED";
+  durationMinutes: number;
+  presentCount: number;
+  totalHours: number;
+  records: {
+    learnerId: number;
+    learnerName: string;
+    employeeCode: string | null;
+    markedAt: string;
+    attendanceStatus: string;
+    creditedMinutes: number;
+  }[];
+}
+
 interface Envelope<T> {
   message: string;
   data: T;
@@ -74,6 +90,14 @@ export async function fetchAttendanceHistory(signal?: AbortSignal): Promise<Lear
 export async function fetchAttendanceQr(sessionId: number, signal?: AbortSignal): Promise<AttendanceQrView> {
   const res = await api.get<Envelope<AttendanceQrView>>(
     `/trainer/sessions/${sessionId}/attendance-qr`,
+    { signal },
+  );
+  return res.data.data;
+}
+
+export async function fetchSessionAttendance(sessionId: number, signal?: AbortSignal): Promise<TrainerSessionAttendance> {
+  const res = await api.get<Envelope<TrainerSessionAttendance>>(
+    `/trainer/sessions/${sessionId}/attendance`,
     { signal },
   );
   return res.data.data;

@@ -1,14 +1,15 @@
 package com.lms.session;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
-
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.repository.query.Param;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
-import org.springframework.data.repository.query.Param;
 
 public interface TrainingSessionRepository extends Repository<TrainingSession, Long> {
 
@@ -19,11 +20,19 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     @EntityGraph(attributePaths = {"course", "location"})
     Optional<TrainingSession> findByIdAndTrainerId(Long id, Long trainerId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM TrainingSession s WHERE s.id = :sessionId")
+    Optional<TrainingSession> findForUpdate(@Param("sessionId") Long sessionId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM TrainingSession s WHERE s.id = :sessionId AND s.trainerId = :trainerId")
+    Optional<TrainingSession> findOwnedForUpdate(@Param("sessionId") Long sessionId, @Param("trainerId") Long trainerId);
+
     @EntityGraph(attributePaths = {"course", "location"})
     List<TrainingSession> findDetailedByTrainerIdOrderByStartAtAscIdAsc(Long trainerId);
 
     @EntityGraph(attributePaths = {"course", "location"})
-    List<TrainingSession> findByCourse_IdOrderByStartAtAscIdAsc(Long courseId);
+    List<TrainingSession> findByCourse_IdAndTrainerIdOrderByStartAtAscIdAsc(Long courseId, Long trainerId);
 
     // ----- events (course_id IS NULL) -----
 
@@ -62,34 +71,10 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
 
     long countByCourse_Id(Long courseId);
 
-        Optional<TrainingSession> findById(Long id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM TrainingSession s WHERE s.id = :id AND s.course IS NULL")
+    Optional<TrainingSession> findEventForUpdate(@Param("id") Long id);
 
-    /** Completed sessions the learner attended: enrolled in the cohort (or event) and checked in. */
-    @EntityGraph(attributePaths = {"course"})
-    @Query("""
-            SELECT s FROM TrainingSession s
-            WHERE s.status = com.lms.session.SessionStatus.COMPLETED
-              AND (EXISTS (SELECT 1 FROM Enrollment e
-                           WHERE e.learner.id = :learnerId AND e.course = s.course
-                             AND e.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED)
-                OR EXISTS (SELECT 1 FROM Enrollment e2
-                           WHERE e2.learner.id = :learnerId AND e2.session = s
-                             AND e2.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED))
-            ORDER BY s.endAt DESC, s.id DESC
-            """)
-    List<TrainingSession> findFeedbackEligible(@Param("learnerId") Long learnerId);
-
-    @Query("""
-            SELECT COUNT(s) FROM TrainingSession s
-            WHERE s.id = :sessionId AND s.status = com.lms.session.SessionStatus.COMPLETED
-              AND (EXISTS (SELECT 1 FROM Enrollment e
-                           WHERE e.learner.id = :learnerId AND e.course = s.course
-                             AND e.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED)
-                OR EXISTS (SELECT 1 FROM Enrollment e2
-                           WHERE e2.learner.id = :learnerId AND e2.session = s
-                             AND e2.progressStatus <> com.lms.enrollment.ProgressStatus.NOT_STARTED))
-            """)
-    long countFeedbackEligible(@Param("learnerId") Long learnerId, @Param("sessionId") Long sessionId);
     // ── PUBLIC: All sessions (cohort sessions + events combined) ─────────────
     @Query(value = """
             SELECT s.session_id,
@@ -287,7 +272,7 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
                     WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
                 )
             )
-              AND s.start_at < NOW()
+              AND (s.start_at < NOW() OR s.status = 'ONGOING')
             ORDER BY s.start_at DESC, s.session_id DESC
             """, nativeQuery = true)
     List<SessionDetailRow> findSessionHistoryForLearner(Long learnerId);

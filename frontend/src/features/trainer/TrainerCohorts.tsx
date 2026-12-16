@@ -22,7 +22,7 @@ export function TrainerCohortsPage() {
   const load = useCallback(async () => {
     setLoading(true); setError('')
     try {
-      const [cohorts, places] = await Promise.all([api.get<Cohort[]>(COHORTS), api.get<Location[]>('/locations')])
+      const [cohorts, places] = await Promise.all([api.get<Cohort[]>(COHORTS), api.get<Location[]>('/trainer/locations')])
       setItems(Array.isArray(cohorts.data) ? cohorts.data : [])
       setLocations(Array.isArray(places.data) ? places.data : [])
     } catch (e) {

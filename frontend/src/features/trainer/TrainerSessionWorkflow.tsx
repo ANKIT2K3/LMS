@@ -6,6 +6,7 @@ import { paths } from '@/app/paths'
 import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
 import { api } from '@/services/api'
 import { AssignLearners } from './AssignLearners'
+import { TrainerAttendancePanel } from './TrainerAttendance'
 import { apiMessage, formatDateTime, label, toLocalInput } from './trainer-utils'
 import type { EnrollmentRow, ProgressStatus, Session } from './trainer-utils'
 import './trainer-extras.css'
@@ -223,8 +224,7 @@ export function TrainerSessionDetailPage() {
 }
 
 /**
- * Check-in marks a learner IN_PROGRESS and completion marks them COMPLETED. Both call
- * PATCH /trainer/enrollments/{id}/progress, so they update the learner's real progress record.
+ * Roster actions update enrollment progress. The attendance QR records session attendance separately.
  */
 function Roster({ session, mode }: { session: Session; mode: 'overview' | 'checkin' | 'completion' }) {
   const [items, setItems] = useState<EnrollmentRow[]>([])
@@ -270,7 +270,7 @@ function Roster({ session, mode }: { session: Session; mode: 'overview' | 'check
         {mode === 'overview' ? <span>—</span> : <Button
           disabled={busy === person.enrollmentId || (mode === 'checkin' ? started : done)}
           onClick={() => void update(person, mode === 'checkin' ? 'IN_PROGRESS' : 'COMPLETED')}>
-          {busy === person.enrollmentId ? 'Saving…' : mode === 'checkin' ? 'Check in' : 'Mark complete'}
+          {busy === person.enrollmentId ? 'Saving…' : mode === 'checkin' ? 'Mark in progress' : 'Mark complete'}
         </Button>}
       </div>
     })}
@@ -280,10 +280,13 @@ function Roster({ session, mode }: { session: Session; mode: 'overview' | 'check
 
 export function TrainerCheckInPage() {
   const ctx = useSession()
-  return <WorkflowShell title="Live check-in" ctx={ctx}><Card>
-    <CardHeader title="Attendee check-in" description="Mark attendance manually. Checking a learner in sets their progress to In progress." />
-    <CardBody>{ctx.session ? <Roster session={ctx.session} mode="checkin" /> : <LoadState loading={ctx.loading} error="" empty="Session details are not available." />}</CardBody>
-  </Card></WorkflowShell>
+  return <WorkflowShell title="Live check-in" ctx={ctx}>
+    {ctx.session && String(ctx.session.id) === ctx.sessionId && <TrainerAttendancePanel key={ctx.session.id} session={ctx.session} />}
+    <Card>
+      <CardHeader title="Attendee progress" description="Mark an enrolled learner as in progress." />
+      <CardBody>{ctx.session ? <Roster session={ctx.session} mode="checkin" /> : <LoadState loading={ctx.loading} error="" empty="Session details are not available." />}</CardBody>
+    </Card>
+  </WorkflowShell>
 }
 
 export function TrainerCompletionPage() {

@@ -14,10 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Learner-side attendance recording, ported from the Scanner_Attendance
- * prototype. A learner scans a QR code shown by the trainer; the token
- * identifies the LMS session, and the learner is taken from the JWT
- * (no self-reported identity).
+ * Records learner check-ins and exposes the same attendance to the assigned trainer.
  */
 @Service
 public class AttendanceService {
@@ -51,17 +48,27 @@ public class AttendanceService {
                                  long totalMinutes, BigDecimal totalHours,
                                  List<HistoryRow> records) {}
 
+    public record TrainerCheckIn(Long learnerId, String learnerName, String employeeCode,
+                                 Instant markedAt, String attendanceStatus, int creditedMinutes) {}
+
+    public record SessionAttendance(Long sessionId, String status, int durationMinutes,
+                                    long presentCount, BigDecimal totalHours, List<TrainerCheckIn> records) {}
+
+    public record QrView(String token, String qrImageDataUrl, Instant expiresAt,
+                         Instant serverTime, int validForSeconds) {}
+
     @Transactional
     public ScanResult scan(Long learnerId, String learnerName, ScanRequest request) {
         if (request == null || request.token() == null || request.token().isBlank()) {
             throw new IllegalArgumentException("Scan a QR code or paste an attendance token first.");
         }
-        QrTokenService.VerifiedToken verified = tokens.verify(request.token().trim());
+        String token = request.token().trim();
+        QrTokenService.VerifiedToken verified = tokens.verify(token);
 
-        SessionDetailRow session = sessions.findSessionDetailById(verified.sessionId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "This training session could not be found."));
-
+        // Check-ins and session completion take the same row lock.
+        sessions.findForUpdate(verified.sessionId()).orElseThrow(AttendanceService::sessionMissing);
+        tokens.verify(token);
+        SessionDetailRow session = findSession(verified.sessionId());
         requireOpen(session);
 
         if (!isEnrolled(learnerId, session)) {
@@ -101,16 +108,49 @@ public class AttendanceService {
         return new LearnerHistory(learnerName, records.size(), totalMinutes, hours(totalMinutes), records);
     }
 
-    /**
-     * Issues a fresh QR token for a session. Called by the trainer endpoint;
-     * the trainer dashboard polls this every few seconds while the session is
-     * ONGOING so learners always have a live code to scan.
-     */
-    public QrTokenService.IssuedToken issueQr(SessionDetailRow session) {
-        return tokens.issue(session.getSession_id());
+    @Transactional(readOnly = true)
+    public SessionAttendance sessionAttendance(Long sessionId, Long trainerId) {
+        SessionDetailRow session = requireAssignedTrainer(sessionId, trainerId);
+        List<TrainerCheckIn> records = attendance.findSessionAttendance(sessionId).stream()
+                .map(row -> new TrainerCheckIn(row.getLearner_id(), row.getLearner_name(), row.getEmployee_code(),
+                        row.getMarked_at(), row.getAttendance_status(), row.getCredited_minutes()))
+                .toList();
+        long present = records.stream().filter(row -> !"ABSENT".equals(row.attendanceStatus())).count();
+        long totalMinutes = records.stream().mapToLong(TrainerCheckIn::creditedMinutes).sum();
+        return new SessionAttendance(sessionId, session.getSession_status(), creditedMinutes(session),
+                present, hours(totalMinutes), records);
+    }
+
+    @Transactional(readOnly = true)
+    public QrView issueQr(Long sessionId, Long trainerId) {
+        SessionDetailRow session = requireAssignedTrainer(sessionId, trainerId);
+        if (!"ONGOING".equals(session.getSession_status())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Attendance QR codes can only be generated while the session is ongoing.");
+        }
+        QrTokenService.IssuedToken issued = tokens.issue(sessionId);
+        return new QrView(issued.token(), tokens.imageDataUrl(issued.token()),
+                issued.expiresAt(), issued.serverTime(), QrTokenService.VALID_SECONDS);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private SessionDetailRow requireAssignedTrainer(Long sessionId, Long trainerId) {
+        SessionDetailRow session = findSession(sessionId);
+        if (!trainerId.equals(session.getTrainer_id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the trainer assigned to this session can access its attendance.");
+        }
+        return session;
+    }
+
+    private SessionDetailRow findSession(Long sessionId) {
+        return sessions.findSessionDetailById(sessionId).orElseThrow(AttendanceService::sessionMissing);
+    }
+
+    private static ResponseStatusException sessionMissing() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "This training session could not be found.");
+    }
 
     private void requireOpen(SessionDetailRow session) {
         String status = session.getSession_status();
@@ -129,9 +169,9 @@ public class AttendanceService {
     }
 
     private boolean isEnrolled(Long learnerId, SessionDetailRow session) {
-        if (enrollments.existsByLearnerIdAndSessionId(learnerId, session.getSession_id())) return true;
+        if (enrollments.existsByLearner_IdAndSession_Id(learnerId, session.getSession_id())) return true;
         Long cohortId = session.getCohort_id();
-        return cohortId != null && enrollments.existsByLearnerIdAndCourseId(learnerId, cohortId);
+        return cohortId != null && enrollments.existsByLearner_IdAndCourse_Id(learnerId, cohortId);
     }
 
     private int creditedMinutes(SessionDetailRow session) {

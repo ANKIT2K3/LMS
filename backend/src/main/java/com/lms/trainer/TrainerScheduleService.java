@@ -13,10 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.lms.auth.UserAccount;
+import com.lms.auth.User;
 import com.lms.course.Course;
 import com.lms.course.TrainingMode;
-import com.lms.enrollment.EnrollmentRepository;
+import com.lms.learner.EnrollmentRepository;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.location.Location;
 import com.lms.location.LocationRepository;
@@ -46,7 +46,7 @@ public class TrainerScheduleService {
     // ---------- cohort sessions ----------
 
     @Transactional
-    public SessionResponse schedule(UserAccount trainer, Long courseId, SessionRequest r) {
+    public SessionResponse schedule(User trainer, Long courseId, SessionRequest r) {
         Course course = access.requireEditable(trainer, courseId);
         TrainingSession session = TrainingSession.create();
         session.setCourse(course);
@@ -58,7 +58,7 @@ public class TrainerScheduleService {
     }
         /** A standalone session: no cohort, owned by the trainer who creates it. */
     @Transactional
-    public SessionResponse createEvent(UserAccount trainer, SessionRequest r) {
+    public SessionResponse createEvent(User trainer, SessionRequest r) {
         TrainingSession session = TrainingSession.create();
         session.setCourse(null);
         session.setTrainerId(trainer.getId());
@@ -69,14 +69,14 @@ public class TrainerScheduleService {
     }
 
     @Transactional(readOnly = true)
-    public List<SessionResponse> forCourse(UserAccount trainer, Long courseId) {
+    public List<SessionResponse> forCourse(User trainer, Long courseId) {
         access.requireOwned(trainer, courseId);
-        return sessions.findByCourse_IdOrderByStartAtAscIdAsc(courseId).stream().map(SessionResponse::from).toList();
+        return sessions.findByCourse_IdAndTrainerIdOrderByStartAtAscIdAsc(courseId, trainer.getId()).stream().map(SessionResponse::from).toList();
     }
 
     /** All sessions assigned to the trainer (cohort sessions and events), or only upcoming scheduled ones. */
         @Transactional(readOnly = true)
-        public List<SessionResponse> mine(UserAccount trainer, SessionScope scope, Long courseId, TrainingMode mode) {
+        public List<SessionResponse> mine(User trainer, SessionScope scope, Long courseId, TrainingMode mode) {
         Instant now = Instant.now();
         List<TrainingSession> all = sessions.findDetailedByTrainerIdOrderByStartAtAscIdAsc(trainer.getId()).stream()
                 .filter(s -> courseId == null || courseId.equals(s.getCourseId()))
@@ -101,7 +101,7 @@ public class TrainerScheduleService {
 
     /** Only cohort sessions can be edited; event details are not owned by trainers. */
        @Transactional
-    public SessionResponse update(UserAccount trainer, Long sessionId, SessionRequest r) {
+    public SessionResponse update(User trainer, Long sessionId, SessionRequest r) {
         TrainingSession session = requireScheduled(trainer, sessionId);
         apply(session, session.getCourse(), trainer, r, session.getId());
         return SessionResponse.from(sessions.saveAndFlush(session));
@@ -110,13 +110,13 @@ public class TrainerScheduleService {
     // ---------- events ----------
 
     @Transactional(readOnly = true)
-    public List<SessionResponse> events(UserAccount trainer) {
+    public List<SessionResponse> events(User trainer) {
         return sessions.findByCourseIsNullAndTrainerIdOrderByStartAtAscIdAsc(trainer.getId()).stream()
                 .map(SessionResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public SessionResponse event(UserAccount trainer, Long eventId) {
+    public SessionResponse event(User trainer, Long eventId) {
         return SessionResponse.from(sessions.findByIdAndTrainerIdAndCourseIsNull(eventId, trainer.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found")));
     }
@@ -124,7 +124,7 @@ public class TrainerScheduleService {
     // ---------- shared by cohort sessions and events ----------
 
     @Transactional
-    public SessionResponse cancel(UserAccount trainer, Long sessionId, String reason) {
+    public SessionResponse cancel(User trainer, Long sessionId, String reason) {
         TrainingSession session = requireScheduled(trainer, sessionId);
         session.setStatus(SessionStatus.CANCELLED);
         session.setCancelReason(reason.trim());
@@ -133,14 +133,14 @@ public class TrainerScheduleService {
 
         /** Any session or event assigned to this trainer. */
     @Transactional(readOnly = true)
-    public SessionResponse get(UserAccount trainer, Long sessionId) {
+    public SessionResponse get(User trainer, Long sessionId) {
         return SessionResponse.from(find(trainer, sessionId));
     }
 
     /** Only scheduled cohort sessions with no learner records can be deleted; others must be cancelled. */
     @Transactional
-    public void delete(UserAccount trainer, Long sessionId) {
-        TrainingSession session = find(trainer, sessionId);
+    public void delete(User trainer, Long sessionId) {
+        TrainingSession session = findForUpdate(trainer, sessionId);
         if (session.getStatus() != SessionStatus.SCHEDULED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled sessions can be deleted; cancel it instead");
         }
@@ -151,8 +151,8 @@ public class TrainerScheduleService {
     }
 
     @Transactional
-    public SessionResponse complete(UserAccount trainer, Long sessionId) {
-        TrainingSession session = find(trainer, sessionId);
+    public SessionResponse complete(User trainer, Long sessionId) {
+        TrainingSession session = findForUpdate(trainer, sessionId);
         if (session.getStatus() != SessionStatus.SCHEDULED && session.getStatus() != SessionStatus.ONGOING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled or ongoing sessions can be completed");
         }
@@ -161,27 +161,32 @@ public class TrainerScheduleService {
         return SessionResponse.from(sessions.saveAndFlush(session));
     }
     @Transactional
-    public SessionResponse start(UserAccount trainer, Long sessionId) {
+    public SessionResponse start(User trainer, Long sessionId) {
         TrainingSession session = requireScheduled(trainer, sessionId);
         session.setStatus(SessionStatus.ONGOING);
         session.setProgressStatus(ProgressStatus.IN_PROGRESS);
         return SessionResponse.from(sessions.saveAndFlush(session));
 }
 
-    private TrainingSession find(UserAccount trainer, Long sessionId) {
+    private TrainingSession find(User trainer, Long sessionId) {
         return sessions.findByIdAndTrainerId(sessionId, trainer.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
     }
 
-    private TrainingSession requireScheduled(UserAccount trainer, Long sessionId) {
-        TrainingSession session = find(trainer, sessionId);
+    private TrainingSession requireScheduled(User trainer, Long sessionId) {
+        TrainingSession session = findForUpdate(trainer, sessionId);
         if (session.getStatus() != SessionStatus.SCHEDULED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled sessions can be changed");
         }
         return session;
     }
 
-        private void apply(TrainingSession session, Course course, UserAccount trainer, SessionRequest r,
+    private TrainingSession findForUpdate(User trainer, Long sessionId) {
+        return sessions.findOwnedForUpdate(sessionId, trainer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
+    }
+
+        private void apply(TrainingSession session, Course course, User trainer, SessionRequest r,
                        Long excludeId) {
         Instant start = r.startAt().toInstant();
         Instant end = r.endAt() != null ? r.endAt().toInstant()

@@ -11,11 +11,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.lms.auth.UserAccount;
+import com.lms.auth.User;
 import com.lms.course.CourseRepository;
 import com.lms.course.CourseStatus;
 import com.lms.enrollment.CourseProgressCount;
-import com.lms.enrollment.EnrollmentRepository;
+import com.lms.learner.EnrollmentRepository;
 import com.lms.enrollment.ProgressStatus;
 import com.lms.session.SessionResponse;
 import com.lms.session.SessionStatus;
@@ -36,13 +36,13 @@ public class TrainerDashboardService {
         this.sessions = sessions;
     }
 
-    public TrainerProfileResponse profile(UserAccount trainer) {
+    public TrainerProfileResponse profile(User trainer) {
         return new TrainerProfileResponse(trainer.getId(), trainer.getFullName(), trainer.getEmail(),
                 trainer.getRole().getCode());
     }
 
        @Transactional(readOnly = true)
-    public DashboardResponse dashboard(UserAccount trainer) {
+    public DashboardResponse dashboard(User trainer) {
         Long id = trainer.getId();
 
         Map<CourseStatus, Long> byStatus = new EnumMap<>(CourseStatus.class);

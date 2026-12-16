@@ -1,8 +1,13 @@
 package com.lms.learner;
 
+import com.lms.auth.User;
+import com.lms.course.Course;
 import com.lms.course.CourseRepository;
+import com.lms.course.CourseStatus;
 import com.lms.learner.LearnerCatalogService.LocationInfo;
 import com.lms.learner.LearnerCatalogService.TrainerInfo;
+import com.lms.session.TrainingSession;
+import com.lms.session.TrainingSessionRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -17,10 +22,13 @@ public class LearnerEnrollmentService {
 
     private final EnrollmentRepository enrollments;
     private final CourseRepository courses;
+    private final TrainingSessionRepository sessions;
 
-    public LearnerEnrollmentService(EnrollmentRepository enrollments, CourseRepository courses) {
+    public LearnerEnrollmentService(EnrollmentRepository enrollments, CourseRepository courses,
+                                    TrainingSessionRepository sessions) {
         this.enrollments = enrollments;
         this.courses = courses;
+        this.sessions = sessions;
     }
 
     /**
@@ -28,15 +36,18 @@ public class LearnerEnrollmentService {
      * Sessions under the cohort are accessed via cohort enrollment — no separate session rows created.
      */
     @Transactional
-    public EnrollmentResult enrollInCohort(Long learnerId, Long courseId) {
-        if (!courses.existsPublishedById(courseId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cohort not found or not available");
-        }
-        if (enrollments.existsByLearnerIdAndCourseId(learnerId, courseId)) {
+    public EnrollmentResult enrollInCohort(User learner, Long courseId) {
+        Long learnerId = learner.getId();
+        Course course = courses.findByIdAndStatus(courseId, CourseStatus.PUBLISHED)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cohort not found or not available"));
+        if (enrollments.existsByLearner_IdAndCourse_Id(learnerId, courseId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already enrolled in this cohort");
         }
 
-        Enrollment cohortEnrollment = enrollments.save(Enrollment.forCohort(learnerId, courseId));
+        Enrollment enrollment = Enrollment.create();
+        enrollment.setLearner(learner);
+        enrollment.setCourse(course);
+        Enrollment cohortEnrollment = enrollments.saveAndFlush(enrollment);
 
         return new EnrollmentResult(
                 cohortEnrollment.getId(), learnerId, courseId, null, cohortEnrollment.getEnrolledAt());
@@ -46,12 +57,21 @@ public class LearnerEnrollmentService {
      * Enroll a learner directly in a standalone event (session with no cohort).
      */
     @Transactional
-    public EnrollmentResult enrollInEvent(Long learnerId, Long eventId) {
-        if (enrollments.existsByLearnerIdAndSessionId(learnerId, eventId)) {
+    public EnrollmentResult enrollInEvent(User learner, Long eventId) {
+        Long learnerId = learner.getId();
+        TrainingSession event = sessions.findEventForUpdate(eventId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+        if (enrollments.existsByLearner_IdAndSession_Id(learnerId, eventId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already enrolled in this event");
         }
+        if (event.getCapacity() != null && enrollments.countBySession_Id(eventId) >= event.getCapacity()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No seats left for this event");
+        }
 
-        Enrollment saved = enrollments.save(Enrollment.forSession(learnerId, eventId));
+        Enrollment enrollment = Enrollment.create();
+        enrollment.setLearner(learner);
+        enrollment.setSession(event);
+        Enrollment saved = enrollments.saveAndFlush(enrollment);
         return new EnrollmentResult(
                 saved.getId(), learnerId, null, eventId, saved.getEnrolledAt());
     }
