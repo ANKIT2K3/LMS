@@ -139,8 +139,7 @@ public interface EnrollmentRepository extends Repository<Enrollment, Long> {
                     WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
                 )
             )
-              AND s.status NOT IN ('CANCELLED', 'COMPLETED')
-              AND s.end_at > NOW()
+              AND s.status = 'SCHEDULED'
             ORDER BY s.start_at ASC
             """, nativeQuery = true)
     List<UpcomingSessionRow> findUpcomingSessionsByLearnerId(Long learnerId);

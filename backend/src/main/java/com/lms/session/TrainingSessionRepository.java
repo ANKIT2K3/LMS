@@ -190,7 +190,7 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
             """, nativeQuery = true)
     List<SessionDetailRow> findEnrolledEventsForLearner(Long learnerId);
 
-    // ── LEARNER: Upcoming events (standalone, SCHEDULED, future, direct enroll) ─
+    // ── LEARNER: Scheduled standalone events (direct enrollment) ──────────────
     @Query(value = """
             SELECT s.session_id,
                    s.title AS session_title, s.description AS session_description,
@@ -212,7 +212,7 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
                   SELECT e.session_id FROM enrollments e
                   WHERE e.learner_id = :learnerId AND e.session_id IS NOT NULL
               )
-              AND s.status = 'SCHEDULED' AND s.start_at > NOW()
+              AND s.status = 'SCHEDULED'
             ORDER BY s.start_at ASC, s.session_id ASC
             """, nativeQuery = true)
     List<SessionDetailRow> findUpcomingEventsForLearner(Long learnerId);
@@ -239,12 +239,12 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
                 SELECT e.course_id FROM enrollments e
                 WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
             )
-              AND s.status = 'SCHEDULED' AND s.start_at > NOW()
+              AND s.status = 'SCHEDULED'
             ORDER BY s.start_at ASC, s.session_id ASC
             """, nativeQuery = true)
     List<SessionDetailRow> findUpcomingCohortSessionsForLearner(Long learnerId);
 
-    // ── LEARNER: Session history — all past (direct events + cohort sessions) ──
+    // ── LEARNER: Enrolled sessions in active or terminal states ───────────────
     @Query(value = """
             SELECT s.session_id,
                    s.title AS session_title, s.description AS session_description,
@@ -272,7 +272,7 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
                     WHERE e.learner_id = :learnerId AND e.course_id IS NOT NULL
                 )
             )
-              AND (s.start_at < NOW() OR s.status = 'ONGOING')
+              AND s.status IN ('COMPLETED', 'CANCELLED', 'ONGOING')
             ORDER BY s.start_at DESC, s.session_id DESC
             """, nativeQuery = true)
     List<SessionDetailRow> findSessionHistoryForLearner(Long learnerId);

@@ -43,7 +43,7 @@ public class LearnerSessionController {
 
     /**
      * GET /api/learner/events/upcoming
-     * Upcoming SCHEDULED standalone events the learner is directly enrolled in.
+     * SCHEDULED standalone events the learner is directly enrolled in.
      */
     @GetMapping("/api/learner/events/upcoming")
     public ApiResponse<List<SessionDetail>> upcomingEvents(
@@ -91,7 +91,7 @@ public class LearnerSessionController {
 
     /**
      * GET /api/learner/sessions/history
-     * Past sessions and events across both cohort and direct enrollments, ordered most recent first.
+     * Completed or cancelled sessions across both cohort and direct enrollments.
      */
     @GetMapping("/api/learner/sessions/history")
     public ApiResponse<List<SessionDetail>> sessionHistory(

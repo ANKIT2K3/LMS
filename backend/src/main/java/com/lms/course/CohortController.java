@@ -60,7 +60,7 @@ public class CohortController {
 
     /**
      * GET /api/learner/cohorts/upcoming
-     * Upcoming SCHEDULED cohort sessions from the learner's cohort enrollments.
+     * SCHEDULED cohort sessions from the learner's cohort enrollments.
      * Requires authentication.
      */
     @GetMapping("/api/learner/cohorts/upcoming")

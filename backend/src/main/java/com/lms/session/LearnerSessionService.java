@@ -103,7 +103,7 @@ public class LearnerSessionService {
                 .toList();
     }
 
-    /** Sessions that have started and have not ended, across both enrollment types. */
+    /** Sessions marked ONGOING across both enrollment types. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getOngoingSessions(Long learnerId) {
         return enrolledSessionDetails(learnerId).stream()
@@ -113,12 +113,11 @@ public class LearnerSessionService {
 
     // ── Learner — history & completed (all types) ─────────────────────────────
 
-    /** All past sessions/events (start_at < NOW) across both direct and cohort enrollments. */
+    /** Terminal session history across both direct and cohort enrollments. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getSessionHistory(Long learnerId) {
-        Instant now = Instant.now();
         return enrolledSessionDetails(learnerId).stream()
-                .filter(session -> session.startAt() != null && session.startAt().isBefore(now))
+                .filter(session -> "COMPLETED".equals(session.status()) || "CANCELLED".equals(session.status()))
                 .toList();
     }
 
