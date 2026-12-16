@@ -68,8 +68,7 @@ public class LearnerSessionService {
     /** All sessions belonging to a cohort. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getSessionsByCohort(Long cohortId) {
-        return sessions.findSessionsByCohortId(cohortId)
-                .stream().map(r -> toDetail(r, List.of())).toList();
+        return toDetails(sessions.findSessionsByCohortId(cohortId));
     }
 
     // ── Learner — events (standalone, direct enrollment) ─────────────────────
@@ -77,15 +76,13 @@ public class LearnerSessionService {
     /** All events the learner is directly enrolled in (session_id enrollments, course_id IS NULL). */
     @Transactional(readOnly = true)
     public List<SessionDetail> getEnrolledEvents(Long learnerId) {
-        return sessions.findEnrolledEventsForLearner(learnerId)
-                .stream().map(r -> toDetail(r, List.of())).toList();
+        return toDetails(sessions.findEnrolledEventsForLearner(learnerId));
     }
 
     /** Upcoming SCHEDULED events the learner is directly enrolled in. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getUpcomingEvents(Long learnerId) {
-        return sessions.findUpcomingEventsForLearner(learnerId)
-                .stream().map(r -> toDetail(r, List.of())).toList();
+        return toDetails(sessions.findUpcomingEventsForLearner(learnerId));
     }
 
     // ── Learner — cohort sessions (via cohort enrollment) ────────────────────
@@ -93,8 +90,7 @@ public class LearnerSessionService {
     /** Upcoming SCHEDULED cohort sessions from the learner's cohort enrollments. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getUpcomingCohortSessions(Long learnerId) {
-        return sessions.findUpcomingCohortSessionsForLearner(learnerId)
-                .stream().map(r -> toDetail(r, List.of())).toList();
+        return toDetails(sessions.findUpcomingCohortSessionsForLearner(learnerId));
     }
 
     /** Upcoming sessions across direct event and cohort enrollments. */
@@ -138,8 +134,7 @@ public class LearnerSessionService {
     /** Completed sessions/events across both direct and cohort enrollments. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getCompletedSessions(Long learnerId) {
-        return sessions.findCompletedSessionsForLearner(learnerId)
-                .stream().map(r -> toDetail(r, List.of())).toList();
+        return toDetails(sessions.findCompletedSessionsForLearner(learnerId));
     }
 
     // ── Mapper ────────────────────────────────────────────────────────────────
@@ -149,6 +144,14 @@ public class LearnerSessionService {
                 .stream()
                 .map(m -> new MaterialInfo(m.getId(), m.getTitle(), m.getMaterialUrl(),
                         m.getMaterialType().name(), m.getSortOrder()))
+                .toList();
+    }
+
+    private List<SessionDetail> toDetails(List<SessionDetailRow> rows) {
+        Map<Long, List<MaterialInfo>> matsBySession = batchLoadMaterials(
+                rows.stream().map(SessionDetailRow::getSession_id).toList());
+        return rows.stream()
+                .map(row -> toDetail(row, matsBySession.getOrDefault(row.getSession_id(), List.of())))
                 .toList();
     }
 
