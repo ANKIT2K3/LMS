@@ -200,7 +200,7 @@ function SessionList({ scope, refreshKey }: { scope: 'UPCOMING' | 'PAST'; refres
     return () => { active = false }
   }, [scope, refreshKey])
   const filtered = sessions.filter(s => `${s.title} ${s.courseTitle ?? ''} ${s.trainingMode} ${s.status}`.toLowerCase().includes(search.toLowerCase()))
-  return <Card><CardHeader title={scope === 'UPCOMING' ? 'Upcoming sessions' : 'Past sessions'} description={scope === 'UPCOMING' ? 'Sessions scheduled for the future.' : 'Completed, cancelled and elapsed sessions.'}/><CardBody>
+  return <Card><CardHeader title={scope === 'UPCOMING' ? 'Upcoming sessions' : 'Past sessions'} description={scope === 'UPCOMING' ? 'Scheduled and ongoing sessions.' : 'Sessions marked completed.'}/><CardBody>
     <label className="trainer-dashboard__search trainer-sessions__search"><Search size={16}/><span className="sr-only">Search sessions</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search sessions, cohorts"/></label>
     {loading ? <p className="trainer-dashboard__empty">Loading sessions…</p> : error ? <div className="trainer-dashboard__error" role="alert">{error}</div> : filtered.length ? <div className="trainer-sessions-list">{filtered.map(s => <Link to={`${paths.trainer}/sessions/${s.id}`} className="trainer-sessions-row trainer-sessions-row--link" key={s.id}><div className="trainer-dashboard__date"><strong>{shortDate(s.startAt).split(' ')[0]}</strong><span>{shortDate(s.startAt).split(' ')[1]}</span></div><div className="trainer-dashboard__session-copy"><strong>{s.title}</strong><p>{s.courseTitle || 'Standalone event'}</p><small>{dateTime(s.startAt)} · {s.venue || s.meetingLink || 'Location not set'}</small></div><Badge>{s.trainingMode}</Badge><Badge tone={s.status === 'COMPLETED' ? 'success' : 'neutral'}>{s.status}</Badge></Link>)}</div> : <p className="trainer-dashboard__empty">{scope === 'UPCOMING' ? 'No upcoming sessions are scheduled.' : 'No past sessions found.'}</p>}
   </CardBody></Card>
@@ -218,7 +218,7 @@ export function TrainerSessionsPage() {
 }
 
 export function TrainerHistoryPage() {
-  return <div className="workspace-stack trainer-page"><header className="workspace-intro"><Link to={`${paths.trainer}/sessions`} className="trainer-workflow-back"><ArrowLeft size={15}/> Back to My sessions</Link><h1>Past sessions</h1><p>Review completed, cancelled and earlier training sessions.</p></header><SessionList scope="PAST" refreshKey={0}/></div>
+  return <div className="workspace-stack trainer-page"><header className="workspace-intro"><Link to={`${paths.trainer}/sessions`} className="trainer-workflow-back"><ArrowLeft size={15}/> Back to My sessions</Link><h1>Past sessions</h1><p>Review sessions marked completed.</p></header><SessionList scope="PAST" refreshKey={0}/></div>
 }
 
 export function TrainerProfilePage() {

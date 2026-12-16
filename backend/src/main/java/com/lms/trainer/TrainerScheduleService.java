@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -74,29 +72,25 @@ public class TrainerScheduleService {
         return sessions.findByCourse_IdAndTrainerIdOrderByStartAtAscIdAsc(courseId, trainer.getId()).stream().map(SessionResponse::from).toList();
     }
 
-    /** All sessions assigned to the trainer (cohort sessions and events), or only upcoming scheduled ones. */
-        @Transactional(readOnly = true)
-        public List<SessionResponse> mine(User trainer, SessionScope scope, Long courseId, TrainingMode mode) {
-        Instant now = Instant.now();
+    /** Trainer session lists are classified by session status; scheduled dates are display data only. */
+    @Transactional(readOnly = true)
+    public List<SessionResponse> mine(User trainer, SessionScope scope, Long courseId, TrainingMode mode) {
         List<TrainingSession> all = sessions.findDetailedByTrainerIdOrderByStartAtAscIdAsc(trainer.getId()).stream()
                 .filter(s -> courseId == null || courseId.equals(s.getCourseId()))
                 .filter(s -> mode == null || s.getTrainingMode() == mode)
                 .toList();
         List<TrainingSession> picked = switch (scope) {
-            case UPCOMING -> all.stream().filter(s -> isUpcoming(s, now)).toList();
+            case UPCOMING -> all.stream()
+                    .filter(s -> s.getStatus() == SessionStatus.SCHEDULED || s.getStatus() == SessionStatus.ONGOING)
+                    .toList();
             case PAST -> {
-                List<TrainingSession> past = new ArrayList<>(all.stream().filter(s -> !isUpcoming(s, now)).toList());
-                Collections.reverse(past);
-                yield past;
+                yield all.stream().filter(s -> s.getStatus() == SessionStatus.COMPLETED)
+                        .sorted((a, b) -> b.getStartAt().compareTo(a.getStartAt()))
+                        .toList();
             }
             case ALL -> all;
         };
         return picked.stream().map(SessionResponse::from).toList();
-    }
-
-    private static boolean isUpcoming(TrainingSession s, Instant now) {
-        return (s.getStatus() == SessionStatus.SCHEDULED || s.getStatus() == SessionStatus.ONGOING)
-                && !s.getEndAt().isBefore(now);
     }
 
     /** Only cohort sessions can be edited; event details are not owned by trainers. */
