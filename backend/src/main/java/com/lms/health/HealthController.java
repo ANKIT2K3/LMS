@@ -1,13 +1,14 @@
 package com.lms.health;
 
-import java.util.Map;
+import com.lms.common.ApiResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class HealthController {
+
     @GetMapping("/api/health")
-    public Map<String, String> health() {
-        return Map.of("status", "UP");
+    public ApiResponse<String> health() {
+        return ApiResponse.of("Service is up and running", "UP");
     }
 }

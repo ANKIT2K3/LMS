@@ -69,6 +69,7 @@ CREATE TABLE sessions (
     description     TEXT,
     training_mode   VARCHAR(20)    NOT NULL DEFAULT 'OFFLINE',
     venue           VARCHAR(150),
+    meeting_url     VARCHAR(500),                                     -- NULL for OFFLINE; required for ONLINE
     start_at        TIMESTAMPTZ    NOT NULL,
     end_at          TIMESTAMPTZ    NOT NULL,
     capacity        INTEGER,

@@ -16,16 +16,22 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Feedback on a session. The learner id is kept for integrity but is never copied into any API response. */
+/**
+ * Feedback on a session.
+ * The learner ID is kept for integrity but should not
+ * be exposed in API responses.
+ */
 @Entity
 @Getter
 @Setter
 @Table(name = "session_feedback")
 public class SessionFeedback {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "feedback_id")
@@ -43,7 +49,7 @@ public class SessionFeedback {
     @Column(nullable = false)
     private Short rating;
 
-    @Column(name = "comment", nullable = false)
+    @Column(name = "comment", nullable = false, columnDefinition = "text")
     private String comment;
 
     @CreationTimestamp

@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import type { ReactNode } from 'react'
 import { LogOut, Menu, X } from 'lucide-react'
 import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { paths } from '@/app/paths'
@@ -47,7 +46,6 @@ export function WorkspaceLayout({
           <span className="workspace-navbar__title">{onProfile ? 'My profile' : active?.label ?? label}</span>
         </>}
         actions={<>
-          {preview}
           <Button variant="ghost" size="icon" aria-label="Sign out" title="Sign out" onClick={() => {
             signOut()
             void navigate(paths.login, { replace: true })

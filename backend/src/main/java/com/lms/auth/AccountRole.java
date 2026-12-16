@@ -1,24 +1,19 @@
 package com.lms.auth;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
-import org.hibernate.annotations.Immutable;
+import lombok.NoArgsConstructor;
 
 @Entity
-@Immutable
-@Getter
 @Table(name = "roles")
+@Getter
+@NoArgsConstructor
 public class AccountRole {
     @Id
     @Column(name = "role_id")
     private Long id;
-
-    @Column(name = "role_code", nullable = false, length = 50)
+    @Column(name = "role_code", nullable = false)
     private String code;
-
-    protected AccountRole() {
-    }
+    @Column(name = "role_name", nullable = false)
+    private String name;
 }

@@ -15,16 +15,20 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
-/** A document, slide deck, video or link shared on one session (learner team's session_materials table). */
+/**
+ * A document, slide deck, video or link shared on a session.
+ */
 @Entity
 @Getter
 @Setter
 @Table(name = "session_materials")
 public class SessionMaterial {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "material_id")

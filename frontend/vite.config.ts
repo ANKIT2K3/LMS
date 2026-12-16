@@ -12,10 +12,10 @@ export default defineConfig(({ mode }) => {
         '@': decodeURIComponent(new URL('./src', import.meta.url).pathname).replace(/^\/(?=[a-z]:)/i, ''),
       },
     },
-    server: {
-      proxy: {
-        '/api': apiTarget,
-      },
+  },
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8081',
     },
   }
 })
