@@ -26,6 +26,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^5",
+    "rollup": "npm:@rollup/wasm-node@^4.69.2",
     "typescript": "~5.9.3",
     "vite": "^7"
   }

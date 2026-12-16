@@ -1,4 +1,10 @@
-import { CalendarDays, Layers, LayoutDashboard, ScanLine } from 'lucide-react'
+import {
+  CalendarDays,
+  Layers,
+  LayoutDashboard,
+  ScanLine,
+  MessageSquareText,
+} from 'lucide-react'
 
 import type { WorkspaceRoute } from '@/app/workspace-routes'
 
@@ -9,6 +15,7 @@ import { LearningTrackDetailPage } from './LearningTrackDetailPage'
 import { LearningTracksPage } from './LearningTracksPage'
 import { ScanAttendancePage } from './ScanAttendancePage'
 import { SessionDetailPage } from './SessionDetailPage'
+import { LearnerFeedbackPage } from './LearnerFeedback'
 
 export const learnerRoutes: WorkspaceRoute[] = [
   {
@@ -43,20 +50,20 @@ export const learnerRoutes: WorkspaceRoute[] = [
       icon: LayoutDashboard,
     },
   },
-  // {
-  //   path: 'my-learning',
-  //   Component: MyLearningPage,
-  //   handle: {
-  //     label: 'My sessions',
-  //     icon: BookOpen,
-  //   },
-  // },
   {
     path: 'check-in',
     Component: ScanAttendancePage,
     handle: {
       label: 'Session check-in',
       icon: ScanLine,
+    },
+  },
+  {
+    path: 'feedback',
+    Component: LearnerFeedbackPage,
+    handle: {
+      label: 'Session feedback',
+      icon: MessageSquareText,
     },
   },
   {
