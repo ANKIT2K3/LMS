@@ -5,7 +5,8 @@ import axios from 'axios'
 import { AlertCircle, ArrowRight, BadgeCheck, Eye, EyeOff, GraduationCap, LineChart, LoaderCircle, LockKeyhole, Mail, Presentation, QrCode, UserRound } from 'lucide-react'
 import { paths, postLoginPath } from '@/app/paths'
 import type { Role } from '@/app/paths'
-import { useAuth } from './AuthContext'
+import { sessionFromResponse, useAuth } from './AuthContext'
+import type { AuthResponse } from './AuthContext'
 import { api } from '@/services/api'
 import './auth.css'
 
@@ -98,14 +99,11 @@ function AuthForm({ mode }: { mode: Mode }) {
     setLoading(true)
     try {
       const payload = isRegister ? { fullName: fullName.trim(), email: email.trim(), password, role } : { email: email.trim(), password, role }
-      const { data } = await api.post('/auth/' + (isRegister ? 'register' : 'login'), payload)
-      const activeRole: Role = String(data.role).toLowerCase() === 'trainer' ? 'trainer' : 'learner'
+      const { data } = await api.post<AuthResponse>('/auth/' + (isRegister ? 'register' : 'login'), payload)
+      const session = sessionFromResponse(data)
       try { sessionStorage.setItem('lms.last-role', role) } catch { /* The session can continue without this preference. */ }
-      setSession({
-        accessToken: data.token,
-        user: { id: data.email, name: data.fullName, email: data.email, role: activeRole },
-      })
-      navigate(postLoginPath(activeRole, location.state?.returnTo), { replace: true })
+      setSession(session)
+      navigate(postLoginPath(session.user.role, location.state?.returnTo), { replace: true })
     } catch (submitError) {
       setError(errorMessage(submitError, isRegister ? 'Could not create your account. Check your details and try again.' : 'Could not log in. Check your email and password.'))
     } finally {
@@ -133,10 +131,9 @@ function AuthForm({ mode }: { mode: Mode }) {
             {mode !== 'reset' && <label className="auth-label" htmlFor="password">Password<span className="auth-field"><LockKeyhole size={18} /><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} minLength={isRegister ? 10 : undefined} placeholder={isRegister ? 'At least 10 characters' : 'Enter your password'} value={password} onChange={(event) => setPassword(event.target.value)} required /><button type="button" className="auth-password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>}
 
             {isRegister && password && <div className="auth-strength" aria-live="polite"><div>{[1, 2, 3, 4].map((item) => <span key={item} className={item <= strength ? `strength-${strength}` : ''} />)}</div><small>Password strength: {strengthLabel[strength]}</small></div>}
-            {mode === 'login' && <div className="auth-form__meta"><span>Use your learner or trainer account</span><Link to={paths.forgotPassword}>Forgot password?</Link></div>}
+            {mode === 'login' && <div className="auth-form__meta"><span>Choose which workspace to open</span><Link to={paths.forgotPassword}>Forgot password?</Link></div>}
 
-            {mode !== 'reset' && <fieldset className="auth-role-picker"><legend>{isRegister ? 'I am joining as' : 'Sign in as'}</legend><div>{roleOptions.map(({ value, label, Icon }) => <button type="button" key={value} aria-pressed={role === value} className={role === value ? 'is-selected' : ''} onClick={() => setRole(value)}><Icon size={20} />{label}</button>)}</div>{isRegister && <small>Each account has one role. Contact your administrator to change it.</small>}</fieldset>}
-            {isRegister && <p className="auth-role-note">Already have an account? Sign in with your assigned role.</p>}
+            {mode !== 'reset' && <fieldset className="auth-role-picker"><legend>{isRegister ? 'I am joining as' : 'Sign in as'}</legend><div>{roleOptions.map(({ value, label, Icon }) => <button type="button" key={value} aria-pressed={role === value} className={role === value ? 'is-selected' : ''} onClick={() => setRole(value)}><Icon size={20} />{label}</button>)}</div>{isRegister && <small>To add another role, use the email and password of your existing account.</small>}</fieldset>}
 
             {error && <p className="auth-error" role="alert"><AlertCircle size={17} />{error}</p>}
             <button type="submit" className="auth-submit" disabled={loading}>{loading && <LoaderCircle size={18} className="auth-spinner" />}{loading ? (isRegister ? 'Creating account…' : 'Signing in…') : mode === 'reset' ? 'Send reset link' : isRegister ? 'Create account' : 'Sign in'}{!loading && <ArrowRight size={18} />}</button>

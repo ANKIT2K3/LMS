@@ -1,5 +1,6 @@
 package com.lms.trainer;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,7 +24,6 @@ import com.lms.learner.Enrollment;
 import com.lms.learner.EnrollmentRepository;
 import com.lms.enrollment.EnrollmentResponse;
 import com.lms.enrollment.ProgressStatus;
-import com.lms.session.SessionStatus;
 import com.lms.session.TrainingSession;
 import com.lms.session.TrainingSessionRepository;
 
@@ -79,8 +79,8 @@ public class TrainerEnrollmentService {
         TrainingSession event = sessions.findEventForUpdate(eventId)
                 .filter(session -> trainer.getId().equals(session.getTrainerId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
-        if (event.getStatus() != SessionStatus.SCHEDULED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only scheduled events can be assigned to learners");
+        if (!event.getStatus().acceptsRegistration(event.getEndAt(), Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration for this event is closed");
         }
         long seats = event.getCapacity() == null ? Long.MAX_VALUE
                 : Math.max(0, event.getCapacity() - enrollments.countBySession_Id(eventId));
@@ -115,7 +115,7 @@ public class TrainerEnrollmentService {
         e.setProgressStatus(status);
         if (status == ProgressStatus.COMPLETED) {
             if (e.getCompletedAt() == null) {
-                e.setCompletedAt(java.time.Instant.now());
+                e.setCompletedAt(Instant.now());
             }
         } else {
             e.setCompletedAt(null);

@@ -14,10 +14,9 @@ public class CurrentTrainer {
         if (authentication == null || !(authentication.getPrincipal() instanceof LmsUserDetails principal)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in required");
         }
-        User user = principal.getAccount();
-        if (!Role.TRAINER.name().equals(user.getRole().getCode())) {
+        if (principal.getActiveRole() != Role.TRAINER) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Trainer access required");
         }
-        return user;
+        return principal.getAccount();
     }
 }

@@ -1,9 +1,11 @@
 package com.lms.session;
 
+import com.lms.auth.LmsUserDetails;
 import com.lms.common.ApiResponse;
 import com.lms.session.LearnerSessionService.EventDetail;
 import com.lms.session.LearnerSessionService.SessionDetail;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,8 +36,9 @@ public class SessionController {
 
     /** GET /api/sessions/{sessionId} — single session or event by ID */
     @GetMapping("/api/sessions/{sessionId}")
-    public ApiResponse<SessionDetail> getSessionById(@PathVariable Long sessionId) {
-        return ApiResponse.of("Session fetched successfully", service.getSessionById(sessionId));
+    public ApiResponse<SessionDetail> getSessionById(@PathVariable Long sessionId,
+                                                       @AuthenticationPrincipal LmsUserDetails principal) {
+        return ApiResponse.of("Session fetched successfully", service.getSessionById(sessionId, principal));
     }
 
     /** GET /api/events — all standalone events (not linked to any cohort) */
@@ -49,7 +52,8 @@ public class SessionController {
 
     /** GET /api/events/{eventId} — single event by ID */
     @GetMapping("/api/events/{eventId}")
-    public ApiResponse<EventDetail> getEventById(@PathVariable Long eventId) {
-        return ApiResponse.of("Event fetched successfully", service.getEventById(eventId));
+    public ApiResponse<EventDetail> getEventById(@PathVariable Long eventId,
+                                                   @AuthenticationPrincipal LmsUserDetails principal) {
+        return ApiResponse.of("Event fetched successfully", service.getEventById(eventId, principal));
     }
 }

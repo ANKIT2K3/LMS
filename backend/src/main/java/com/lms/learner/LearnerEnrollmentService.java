@@ -64,6 +64,9 @@ public class LearnerEnrollmentService {
         if (enrollments.existsByLearner_IdAndSession_Id(learnerId, eventId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already enrolled in this event");
         }
+        if (!event.getStatus().acceptsRegistration(event.getEndAt(), Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration for this event is closed");
+        }
         if (event.getCapacity() != null && enrollments.countBySession_Id(eventId) >= event.getCapacity()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No seats left for this event");
         }

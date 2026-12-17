@@ -30,12 +30,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             try {
                 String token = header.substring(7);
                 User user = (User) userDetailsService.loadUserByUsername(jwtService.extractUsername(token));
-                if (user.isEnabled() && jwtService.isTokenValid(token, user)
-                        && user.getRole().getCode().equals(jwtService.extractRole(token))) {
-                    var authentication = new UsernamePasswordAuthenticationToken(
-                            new LmsUserDetails(user, user), null, user.getAuthorities());
-                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                String roleClaim = jwtService.extractRole(token);
+                if (roleClaim != null && user.isEnabled() && jwtService.isTokenValid(token, user)) {
+                    Role role = Role.valueOf(roleClaim);
+                    if (user.hasRole(role)) {
+                        var principal = new LmsUserDetails(user, role);
+                        var authentication = new UsernamePasswordAuthenticationToken(
+                                principal, null, principal.getAuthorities());
+                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                    }
                 }
             } catch (JwtException | IllegalArgumentException | UsernameNotFoundException ignored) {
                 // Invalid or expired credentials remain unauthenticated.

@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,12 +59,18 @@ class TrainerWorkflowIntegrationTests {
         request(201, trainer, "POST", "/trainer/sessions/" + session + "/materials", """
                 {"title":"Slides","materialUrl":"https://example.test/slides","materialType":"SLIDE"}
                 """);
-        assertEquals("Slides", get(learner, "/sessions/" + session).path("data").path("materials")
+        String sessionDetail = "/sessions/" + session;
+        assertTrue(get(null, sessionDetail).path("data").path("materials").isEmpty());
+        assertTrue(get(learner, sessionDetail).path("data").path("materials").isEmpty());
+        assertTrue(get(otherTrainer, sessionDetail).path("data").path("meetingUrl").isNull());
+        assertEquals("Slides", get(trainer, sessionDetail).path("data").path("materials")
                 .path(0).path("title").asText());
 
         long enrollment = parse(request(200, trainer, "POST", course + "/enrollments", assignment(learner)))
                 .path("assigned").path(0).path("enrollmentId").asLong();
         assertTrue(enrollment > 0);
+        assertEquals("Slides", get(learner, sessionDetail).path("data").path("materials")
+                .path(0).path("title").asText());
         assertEquals(id, get(learner, "/learner/my-cohorts").path("data").path(0).path("courseId").asLong());
         request(409, learner, "POST", "/learner/cohorts/" + id + "/enroll", null);
         String progress = "/trainer/enrollments/" + enrollment + "/progress";
@@ -114,10 +121,19 @@ class TrainerWorkflowIntegrationTests {
         Account otherLearner = register(Role.LEARNER);
         long event = parse(request(201, trainer, "POST", "/trainer/events", schedule("Integrated event")))
                 .path("id").asLong();
-        assertEquals(event, get(learner, "/events/" + event).path("data").path("eventId").asLong());
+        String eventDetails = "/events/" + event;
+        JsonNode preview = get(learner, eventDetails).path("data");
+        assertEquals(event, preview.path("eventId").asLong());
+        assertEquals(1, preview.path("remainingSeats").asInt());
+        assertTrue(preview.path("meetingUrl").isNull());
         assertEquals(learner.id(), parse(request(200, trainer, "POST", "/trainer/events/" + event + "/enrollments",
                 assignment(learner))).path("assigned").path(0).path("learnerId").asLong());
         request(409, otherLearner, "POST", "/learner/events/" + event + "/enroll", null);
+        JsonNode registered = get(learner, eventDetails).path("data");
+        assertTrue(registered.path("registered").asBoolean());
+        assertEquals(0, registered.path("remainingSeats").asInt(-1));
+        assertEquals(1, registered.path("confirmedRegistrations").asInt());
+        assertFalse(registered.path("meetingUrl").isNull());
 
         JsonNode upcoming = get(learner, "/learner/sessions/upcoming").path("data");
         assertEquals(1, upcoming.size());
@@ -133,6 +149,8 @@ class TrainerWorkflowIntegrationTests {
         request(403, otherTrainer, "GET", session + "/attendance", null);
         request(409, trainer, "GET", session + "/attendance-qr", null);
         assertEquals("ONGOING", parse(request(200, trainer, "POST", session + "/start", null)).path("status").asText());
+        assertFalse(get(null, eventDetails).path("data").path("registrationOpen").asBoolean(true));
+        request(409, otherLearner, "POST", "/learner/events/" + event + "/enroll", null);
         assertEquals(event, get(learner, "/learner/sessions/ongoing").path("data").path(0).path("sessionId").asLong());
         assertTrue(get(learner, "/learner/sessions/upcoming").path("data").isEmpty());
         assertTrue(get(learner, "/learner/sessions/history").path("data").isEmpty());
@@ -164,6 +182,35 @@ class TrainerWorkflowIntegrationTests {
         assertFalse(comments.path(0).has("learnerId"));
         assertFalse(comments.path(0).has("learnerName"));
         assertEquals(1, get(trainer, "/trainer/feedback").path("totalResponses").asLong());
+    }
+
+    @Test
+    void exactlyOneLearnerCanClaimTheLastEventSeat() throws Exception {
+        Account trainer = register(Role.TRAINER);
+        Account first = register(Role.LEARNER);
+        Account second = register(Role.LEARNER);
+        long event = parse(request(201, trainer, "POST", "/trainer/events", schedule("One seat")))
+                .path("id").asLong();
+        URI address = URI.create("http://127.0.0.1:" + port + "/api/learner/events/" + event + "/enroll");
+
+        var attempts = Stream.of(first, second).map(learner -> http.sendAsync(
+                HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(10))
+                        .header("Authorization", "Bearer " + learner.token())
+                        .POST(HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString())).toList();
+
+        assertEquals(java.util.List.of(201, 409),
+                attempts.stream().map(attempt -> attempt.join().statusCode()).sorted().toList());
+        JsonNode availability = get(null, "/events/" + event).path("data");
+        assertEquals(1, availability.path("confirmedRegistrations").asInt());
+        assertEquals(0, availability.path("remainingSeats").asInt(-1));
+
+        long cancelled = parse(request(201, trainer, "POST", "/trainer/events", schedule("Cancelled event", 4)))
+                .path("id").asLong();
+        request(200, trainer, "POST", "/trainer/sessions/" + cancelled + "/cancel",
+                "{\"reason\":\"Trainer unavailable\"}");
+        request(409, first, "POST", "/learner/events/" + cancelled + "/enroll", null);
+        assertEquals(1, get(null, "/events/" + cancelled).path("data").path("remainingSeats").asInt());
     }
 
     private static void assertAttendance(JsonNode attendance, Account learner, String status) {
@@ -202,10 +249,14 @@ class TrainerWorkflowIntegrationTests {
     }
 
     private static String schedule(String title) {
+        return schedule(title, 3);
+    }
+
+    private static String schedule(String title, long daysAhead) {
         return """
                 {"title":"%s","trainingMode":"ONLINE","meetingLink":"https://example.test/join",
                  "startAt":"%s","durationMinutes":60,"capacity":1}
-                """.formatted(title, Instant.now().plus(Duration.ofDays(3)));
+                """.formatted(title, Instant.now().plus(Duration.ofDays(daysAhead)));
     }
 
     private JsonNode get(Account account, String path) throws Exception {

@@ -1,5 +1,8 @@
 package com.lms.session;
 
+import com.lms.auth.LmsUserDetails;
+import com.lms.auth.Role;
+import com.lms.learner.EnrollmentRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -18,11 +21,13 @@ public class LearnerSessionService {
 
     private final TrainingSessionRepository sessions;
     private final SessionMaterialRepository materials;
+    private final EnrollmentRepository enrollments;
 
     public LearnerSessionService(TrainingSessionRepository sessions,
-                                  SessionMaterialRepository materials) {
+                                  SessionMaterialRepository materials, EnrollmentRepository enrollments) {
         this.sessions = sessions;
         this.materials = materials;
+        this.enrollments = enrollments;
     }
 
     // ── Public catalog ────────────────────────────────────────────────────────
@@ -30,42 +35,62 @@ public class LearnerSessionService {
     /** All sessions — cohort sessions + events combined (catalog browse). */
     @Transactional(readOnly = true)
     public List<SessionDetail> getAllSessions() {
-        return toDetails(sessions.findAllSessions());
+        return sessions.findAllSessions().stream().map(row -> toDetail(row, false, List.of())).toList();
     }
 
     /** All events — standalone sessions not linked to any cohort. */
     @Transactional(readOnly = true)
     public List<EventDetail> getAllEvents() {
-        List<SessionDetailRow> rows = sessions.findAllEvents();
-        Map<Long, List<MaterialInfo>> matsBySession = batchLoadMaterials(
-                rows.stream().map(SessionDetailRow::getSession_id).toList());
-        return rows.stream()
-                .map(r -> toEventDetail(r, matsBySession.getOrDefault(r.getSession_id(), List.of())))
+        return sessions.findAllEvents().stream()
+                .map(row -> toEventDetail(row, false, List.of(), null, null, false))
                 .toList();
     }
 
     /** Single session or event by ID. */
     @Transactional(readOnly = true)
-    public SessionDetail getSessionById(Long sessionId) {
+    public SessionDetail getSessionById(Long sessionId, LmsUserDetails principal) {
         SessionDetailRow r = sessions.findSessionDetailById(sessionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Session not found"));
-        List<MaterialInfo> mats = fetchMaterials(sessionId);
-        return toDetail(r, mats);
+        boolean canAccess = canAccessResources(r, principal);
+        return toDetail(r, canAccess, canAccess ? fetchMaterials(sessionId) : List.of());
     }
 
     /** Single standalone event by ID — response uses eventId instead of sessionId. */
     @Transactional(readOnly = true)
-    public EventDetail getEventById(Long eventId) {
+    public EventDetail getEventById(Long eventId, LmsUserDetails principal) {
         SessionDetailRow r = sessions.findSessionDetailById(eventId)
+                .filter(row -> row.getCohort_id() == null)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
-        List<MaterialInfo> mats = fetchMaterials(eventId);
-        return toEventDetail(r, mats);
+        boolean registered = isEnrolled(r, principal);
+        boolean canAccess = registered || isOwningTrainer(r, principal);
+        long confirmed = enrollments.countBySession_Id(eventId);
+        Long remaining = r.getCapacity() == null ? null : Math.max(0L, r.getCapacity() - confirmed);
+        return toEventDetail(r, canAccess, canAccess ? fetchMaterials(eventId) : List.of(),
+                confirmed, remaining, registered);
     }
 
     /** All sessions belonging to a cohort. */
     @Transactional(readOnly = true)
     public List<SessionDetail> getSessionsByCohort(Long cohortId) {
-        return toDetails(sessions.findSessionsByCohortId(cohortId));
+        return sessions.findSessionsByCohortId(cohortId).stream()
+                .map(row -> toDetail(row, false, List.of())).toList();
+    }
+
+    private boolean canAccessResources(SessionDetailRow row, LmsUserDetails principal) {
+        return isOwningTrainer(row, principal) || isEnrolled(row, principal);
+    }
+
+    private static boolean isOwningTrainer(SessionDetailRow row, LmsUserDetails principal) {
+        return principal != null && principal.getActiveRole() == Role.TRAINER
+                && row.getTrainer_id().equals(principal.getAccount().getId());
+    }
+
+    private boolean isEnrolled(SessionDetailRow row, LmsUserDetails principal) {
+        if (principal == null || principal.getActiveRole() != Role.LEARNER) return false;
+        Long learnerId = principal.getAccount().getId();
+        return row.getCohort_id() == null
+                ? enrollments.existsByLearner_IdAndSession_Id(learnerId, row.getSession_id())
+                : enrollments.existsByLearner_IdAndCourse_Id(learnerId, row.getCohort_id());
     }
 
     // ── Learner — events (standalone, direct enrollment) ─────────────────────
@@ -135,7 +160,7 @@ public class LearnerSessionService {
         Map<Long, List<MaterialInfo>> matsBySession = batchLoadMaterials(
                 rows.stream().map(SessionDetailRow::getSession_id).toList());
         return rows.stream()
-                .map(row -> toDetail(row, matsBySession.getOrDefault(row.getSession_id(), List.of())))
+                .map(row -> toDetail(row, true, matsBySession.getOrDefault(row.getSession_id(), List.of())))
                 .toList();
     }
 
@@ -152,9 +177,9 @@ public class LearnerSessionService {
                                 Collectors.toList())));
     }
 
-    private static SessionDetail toDetail(SessionDetailRow r, List<MaterialInfo> mats) {
+    private static SessionDetail toDetail(SessionDetailRow r, boolean canAccess, List<MaterialInfo> mats) {
         TrainerInfo trainer = new TrainerInfo(
-                r.getTrainer_id(), r.getTrainer_name(), r.getTrainer_email());
+                r.getTrainer_id(), r.getTrainer_name(), canAccess ? r.getTrainer_email() : null);
 
         LocationInfo location = r.getLocation_id() == null ? null
                 : new LocationInfo(r.getLocation_id(), r.getLocation_name(), r.getCity_name());
@@ -175,7 +200,7 @@ public class LearnerSessionService {
                 r.getSession_title(),
                 r.getSession_description(),
                 r.getVenue(),
-                r.getMeeting_url(),
+                canAccess ? r.getMeeting_url() : null,
                 r.getStart_at(),
                 r.getEnd_at(),
                 r.getCapacity(),
@@ -189,8 +214,9 @@ public class LearnerSessionService {
                 mats);
     }
 
-    private static EventDetail toEventDetail(SessionDetailRow r, List<MaterialInfo> mats) {
-        TrainerInfo  trainer  = new TrainerInfo(r.getTrainer_id(), r.getTrainer_name(), r.getTrainer_email());
+    private static EventDetail toEventDetail(SessionDetailRow r, boolean canAccess, List<MaterialInfo> mats,
+                                             Long confirmed, Long remaining, boolean registered) {
+        TrainerInfo  trainer  = new TrainerInfo(r.getTrainer_id(), r.getTrainer_name(), canAccess ? r.getTrainer_email() : null);
         LocationInfo location = r.getLocation_id() == null ? null
                 : new LocationInfo(r.getLocation_id(), r.getLocation_name(), r.getCity_name());
         return new EventDetail(
@@ -198,7 +224,7 @@ public class LearnerSessionService {
                 r.getSession_title(),
                 r.getSession_description(),
                 r.getVenue(),
-                r.getMeeting_url(),
+                canAccess ? r.getMeeting_url() : null,
                 r.getStart_at(),
                 r.getEnd_at(),
                 r.getCapacity(),
@@ -208,7 +234,11 @@ public class LearnerSessionService {
                 r.getSession_duration_hours(),
                 trainer,
                 location,
-                mats);
+                mats,
+                confirmed,
+                remaining,
+                registered,
+                SessionStatus.valueOf(r.getSession_status()).acceptsRegistration(r.getEnd_at(), Instant.now()));
     }
 
     // ── Response records ──────────────────────────────────────────────────────
@@ -274,5 +304,9 @@ public class LearnerSessionService {
             BigDecimal durationHours,
             TrainerInfo    trainer,
             LocationInfo   location,
-            List<MaterialInfo> materials) {}
+            List<MaterialInfo> materials,
+            Long confirmedRegistrations,
+            Long remainingSeats,
+            boolean registered,
+            boolean registrationOpen) {}
 }

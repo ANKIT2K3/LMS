@@ -1,7 +1,8 @@
 package com.lms.auth;
 
 import java.util.Collection;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -24,14 +25,20 @@ public class User implements UserDetails {
     private String email;
     @Column(name = "password_hash")
     private String password;
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "role_id", nullable = false)
-    private AccountRole role;
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    private Set<AccountRole> roles = new HashSet<>();
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
+    public boolean hasRole(Role role) {
+        return roles.stream().anyMatch(accountRole -> role.name().equals(accountRole.getCode()));
+    }
+
     @Override public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.getCode()));
+        return roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role.getCode())).toList();
     }
     @Override public String getUsername() { return email; }
     @Override public boolean isAccountNonExpired() { return true; }

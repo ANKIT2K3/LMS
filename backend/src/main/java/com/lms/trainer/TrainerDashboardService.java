@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.lms.auth.Role;
 import com.lms.auth.User;
 import com.lms.course.CourseRepository;
 import com.lms.course.CourseStatus;
@@ -38,7 +39,7 @@ public class TrainerDashboardService {
 
     public TrainerProfileResponse profile(User trainer) {
         return new TrainerProfileResponse(trainer.getId(), trainer.getFullName(), trainer.getEmail(),
-                trainer.getRole().getCode());
+                Role.TRAINER.name());
     }
 
        @Transactional(readOnly = true)

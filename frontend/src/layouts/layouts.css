@@ -18,6 +18,43 @@
 .workspace-navbar { grid-area: navbar; }
 .workspace-navbar__title { font-size: var(--text-navbar); font-weight: var(--weight-bold); letter-spacing: var(--tracking-heading); }
 .workspace-navbar .workspace-navbar__menu { display: none; }
+.workspace-role { position: relative; }
+.workspace-role__options {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+.workspace-role__options button {
+  min-height: 2.25rem;
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-control);
+  cursor: pointer;
+}
+.workspace-role__options button[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-surface);
+  cursor: default;
+}
+.workspace-role__options button:disabled { cursor: wait; }
+.workspace-role p {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  width: max-content;
+  max-width: 12rem;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  box-shadow: 0 2px 8px #0002;
+}
 .workspace-shell > .ui-sidebar { grid-area: side; align-self: start; }
 .workspace-view {
   grid-area: view;

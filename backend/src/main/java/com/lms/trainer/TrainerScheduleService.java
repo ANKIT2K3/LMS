@@ -103,6 +103,11 @@ public class TrainerScheduleService {
        @Transactional
     public SessionResponse update(User trainer, Long sessionId, SessionRequest r) {
         TrainingSession session = requireScheduled(trainer, sessionId);
+        if (session.isEvent() && r.capacity() != null
+                && r.capacity() < enrollments.countBySession_Id(sessionId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Capacity cannot be lower than the number of confirmed registrations");
+        }
         apply(session, session.getCourse(), trainer, r, session.getId());
         return SessionResponse.from(sessions.saveAndFlush(session));
     }

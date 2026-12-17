@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -19,7 +19,7 @@ import './event-detail.css'
 interface TrainerInfo {
   id: number
   name: string
-  email: string
+  email: string | null
 }
 
 interface LocationInfo {
@@ -52,6 +52,10 @@ interface EventDetail {
   venue: string | null
   meetingUrl: string | null
   materials: MaterialInfo[]
+  registered: boolean
+  registrationOpen: boolean
+  confirmedRegistrations: number
+  remainingSeats: number | null
 }
 
 type PageState =
@@ -108,22 +112,21 @@ export function EventDetailPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const navigate = useNavigate()
   const [state, setState] = useState<PageState>({ status: 'loading' })
-  const [registered, setRegistered] = useState(false)
-  const [registrationStatusMessage, setRegistrationStatusMessage] = useState<string | null>(null)
+  const request = useRef<AbortController | null>(null)
   const [enrolling, setEnrolling] = useState(false)
   const [enrollError, setEnrollError] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
+    request.current = controller
     if (!eventId) {
       setState({ status: 'error', message: 'Event not found.' })
       return () => controller.abort()
     }
 
     setState({ status: 'loading' })
-    setRegistered(false)
-    setRegistrationStatusMessage(null)
+    setEnrolling(false)
     setEnrollError(null)
     setActionMessage(null)
 
@@ -139,19 +142,6 @@ export function EventDetailPage() {
         }
 
         setState({ status: 'ok', event })
-        void api.get<{ message: string; data: { sessionId: number }[] }>('/learner/events', {
-          signal: controller.signal,
-        })
-          .then(enrolledRes => {
-            if (!controller.signal.aborted) {
-              setRegistered(enrolledRes.data.data.some(item => String(item.sessionId) === eventId))
-            }
-          })
-          .catch(() => {
-            if (!controller.signal.aborted) {
-              setRegistrationStatusMessage('Registration status is temporarily unavailable.')
-            }
-          })
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -163,20 +153,35 @@ export function EventDetailPage() {
   }, [eventId])
 
   async function handleEnroll() {
-    if (!eventId || registered) return
+    const signal = request.current?.signal
+    if (!eventId || !signal || signal.aborted || enrolling || state.status !== 'ok') return
+    const current = state.event
+    if (current.registered || !current.registrationOpen || current.remainingSeats === 0) return
     setEnrolling(true)
     setEnrollError(null)
     try {
-      await api.post<{ message: string }>(`/learner/events/${eventId}/enroll`)
-      setRegistered(true)
+      await api.post(`/learner/events/${eventId}/enroll`, undefined, { signal })
+      if (!signal.aborted) {
+        setState({ status: 'ok', event: { ...current, registered: true,
+          confirmedRegistrations: current.confirmedRegistrations + 1,
+          remainingSeats: current.remainingSeats === null ? null : current.remainingSeats - 1 } })
+      }
     } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Registration failed. Please try again.'
-      setEnrollError(message)
-    } finally {
-      setEnrolling(false)
+      if (!signal.aborted) {
+        const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+        setEnrollError(message ?? 'Registration failed. Please try again.')
+      }
     }
+    if (!signal.aborted) {
+      try {
+        const { data } = await api.get<{ data: EventDetail }>(`/events/${eventId}`, { signal })
+        if (!signal.aborted) {
+          if (data.data.registered) setEnrollError(null)
+          setState({ status: 'ok', event: data.data })
+        }
+      } catch { /* Keep the last confirmed registration state until the page can refresh. */ }
+    }
+    if (!signal.aborted) setEnrolling(false)
   }
 
   function addToCalendar(event: EventDetail) {
@@ -226,6 +231,8 @@ export function EventDetailPage() {
   }
 
   const { event } = state
+  const { registered, registrationOpen, remainingSeats } = event
+  const registerLabel = !registrationOpen ? 'Registration closed' : remainingSeats === 0 ? 'Event is full' : 'Register for event'
 
   return (
     <main className="event-detail">
@@ -238,7 +245,6 @@ export function EventDetailPage() {
         <div className="event-detail__hero-content">
           <div className="event-detail__badges">
             <span>{event.trainingMode === 'ONLINE' ? 'Online' : 'Classroom'}</span>
-            <span>From team inbox</span>
           </div>
           <h1>{event.title}</h1>
           <div className="event-detail__hero-meta">
@@ -246,10 +252,10 @@ export function EventDetailPage() {
             <span>
               {event.trainingMode === 'ONLINE' ? <Video size={15} /> : <MapPin size={15} />}
               {event.trainingMode === 'ONLINE'
-                ? (event.meetingUrl ? 'Online event' : 'Online — link to be shared')
+                ? 'Online event'
                 : eventLocation(event)}
             </span>
-            {event.capacity && <span><Users size={15} /> {event.capacity} seats</span>}
+            {remainingSeats !== null && <span><Users size={15} /> {remainingSeats} seats left</span>}
           </div>
         </div>
 
@@ -282,7 +288,7 @@ export function EventDetailPage() {
                 <span>{event.trainingMode === 'ONLINE' ? 'Join via' : 'Location'}</span>
                 <strong>
                   {event.trainingMode === 'ONLINE'
-                    ? (event.meetingUrl ? 'Online meeting link' : 'Link to be shared')
+                    ? (registered ? 'Online meeting link' : 'Link available after registration')
                     : eventLocation(event)}
                 </strong>
               </div>
@@ -291,7 +297,7 @@ export function EventDetailPage() {
               <span className="event-detail__fact-icon"><Users size={17} /></span>
               <div>
                 <span>Capacity</span>
-                <strong>{event.capacity ? `${event.capacity} seats` : 'Open'}</strong>
+                <strong>{event.confirmedRegistrations} registered{event.capacity !== null ? ` of ${event.capacity}` : ''}</strong>
               </div>
             </div>
           </div>
@@ -302,15 +308,12 @@ export function EventDetailPage() {
             <button
               className={registered ? 'event-detail__registered' : 'event-detail__register'}
               onClick={handleEnroll}
-              disabled={registered || enrolling}
+              disabled={registered || enrolling || !registrationOpen || remainingSeats === 0}
             >
-              {registered ? "You're registered" : enrolling ? <Spinner label="Registering" inline /> : 'Register for event'}
+              {registered ? "You're registered" : enrolling ? <Spinner label="Registering" inline /> : registerLabel}
               {registered && <CheckCircle2 size={16} />}
             </button>
             {enrollError && <p className="event-detail__error" role="alert">{enrollError}</p>}
-            {registrationStatusMessage && (
-              <p className="event-detail__notice" role="status">{registrationStatusMessage}</p>
-            )}
             <button className="event-detail__action-button" onClick={() => addToCalendar(event)}>
               <CalendarDays size={15} /> Add to calendar
             </button>
@@ -339,7 +342,7 @@ export function EventDetailPage() {
             </div>
             {event.materials.length === 0 && (
               <p style={{ color: 'var(--color-muted)', fontSize: 'var(--text-control)' }}>
-                No materials available yet.
+                {registered ? 'No materials available yet.' : 'Materials are available to registered learners.'}
               </p>
             )}
             {event.materials.map(material => (
@@ -365,11 +368,6 @@ export function EventDetailPage() {
             ))}
           </section>
 
-          <section className="event-detail__source">
-            <h2>Source</h2>
-            <p>This event was pulled from your team inbox and published for the team.</p>
-            <span>Team inbox</span>
-          </section>
         </aside>
       </div>
     </main>
