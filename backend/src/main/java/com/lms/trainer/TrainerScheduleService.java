@@ -268,7 +268,7 @@ public class TrainerScheduleService {
         session.setMeetingLink(meetingLink);
         session.setStartAt(start);
         session.setEndAt(end);
-        session.setCapacity(r.capacity());
+        session.setCapacity(course == null ? r.capacity() : null);
         session.setDurationHours(hours);
     }
 }

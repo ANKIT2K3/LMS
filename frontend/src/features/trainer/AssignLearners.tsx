@@ -17,6 +17,7 @@ type Props = {
   /** false when the backend would refuse (cohort not published, event not scheduled) */
   canAssign: boolean
   blockedReason?: string
+  capacity?: number | null
 }
 
 /**
@@ -26,7 +27,7 @@ type Props = {
  *   POST   /trainer/courses/{id}/enrollments   or  /trainer/events/{id}/enrollments   { learnerIds }
  *   DELETE /trainer/enrollments/{enrollmentId}   (only while NOT_STARTED)
  */
-export function AssignLearners({ kind, targetId, canAssign, blockedReason }: Props) {
+export function AssignLearners({ kind, targetId, canAssign, blockedReason, capacity }: Props) {
   const base = kind === 'cohort' ? `/trainer/courses/${targetId}` : `/trainer/events/${targetId}`
   const [roster, setRoster] = useState<EnrollmentRow[]>([])
   const [candidates, setCandidates] = useState<Learner[]>([])
@@ -64,6 +65,14 @@ export function AssignLearners({ kind, targetId, canAssign, blockedReason }: Pro
     if (canAssign) void findLearners('')
   }, [loadRoster, findLearners, canAssign])
 
+  const remainingSeats = capacity == null ? null : Math.max(0, capacity - roster.length)
+  const full = remainingSeats === 0
+  useEffect(() => {
+    if (kind !== 'cohort') return
+    const refresh = () => void loadRoster()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [kind, loadRoster])
   const enrolledIds = useMemo(() => new Set(roster.map((r) => r.learnerId)), [roster])
   const available = candidates.filter((c) => !enrolledIds.has(c.id))
 
@@ -76,7 +85,7 @@ export function AssignLearners({ kind, targetId, canAssign, blockedReason }: Pro
   const onSearch = (event: FormEvent) => { event.preventDefault(); void findLearners(search) }
 
   const assign = async () => {
-    if (picked.size === 0) return
+    if (picked.size === 0 || full) return
     setBusy(true); setError(''); setNotice('')
     try {
       const { data } = await api.post<AssignResult>(`${base}/enrollments`, { learnerIds: [...picked] })
@@ -109,7 +118,7 @@ export function AssignLearners({ kind, targetId, canAssign, blockedReason }: Pro
       {error && <p className="trainer-assign__err" role="alert">{error}</p>}
       {notice && <p className="trainer-assign__ok" role="status">{notice}</p>}
 
-      {canAssign ? (
+      {canAssign && !full ? (
         <div className="trainer-assign__box">
           <form className="trainer-assign__search" onSubmit={onSearch}>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search learners by name or email" aria-label="Search learners" />
@@ -125,17 +134,20 @@ export function AssignLearners({ kind, targetId, canAssign, blockedReason }: Pro
             ))}
           </div>
           <div>
-            <Button onClick={() => void assign()} disabled={busy || picked.size === 0}>
+            <Button onClick={() => void assign()} disabled={loading || busy || picked.size === 0}>
               <UserPlus size={15} /> {busy ? 'Assigning…' : picked.size ? `Assign ${picked.size} learner${picked.size === 1 ? '' : 's'}` : 'Assign learners'}
             </Button>
           </div>
         </div>
       ) : (
-        <p className="trainer-assign__note">{blockedReason ?? 'Learners cannot be assigned right now.'}</p>
+        <p className="trainer-assign__note">{canAssign && full ? 'This cohort is full. Edit its capacity to add more seats.' : blockedReason ?? 'Learners cannot be assigned right now.'}</p>
       )}
 
       <div className="trainer-assign__roster">
-        <h4>Assigned learners ({roster.length})</h4>
+        <h4>Enrolled learners ({roster.length}{capacity != null ? ` / ${capacity}` : ''})</h4>
+        {!loading && kind === 'cohort' && <p className="trainer-assign__note">
+          {remainingSeats === null ? 'Unlimited seats' : remainingSeats === 0 ? 'Cohort full' : `${remainingSeats} seats remaining`}
+        </p>}
         {loading ? <p className="trainer-assign__note">Loading learners…</p>
           : roster.length === 0 ? <p className="trainer-assign__note">No learners are assigned yet.</p>
           : roster.map((row) => (

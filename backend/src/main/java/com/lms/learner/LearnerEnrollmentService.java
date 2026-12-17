@@ -38,10 +38,14 @@ public class LearnerEnrollmentService {
     @Transactional
     public EnrollmentResult enrollInCohort(User learner, Long courseId) {
         Long learnerId = learner.getId();
-        Course course = courses.findByIdAndStatus(courseId, CourseStatus.PUBLISHED)
+        Course course = courses.findForUpdate(courseId).filter(candidate -> candidate.getStatus() == CourseStatus.PUBLISHED)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cohort not found or not available"));
         if (enrollments.existsByLearner_IdAndCourse_Id(learnerId, courseId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already enrolled in this cohort");
+        }
+
+        if (course.getCapacity() != null && enrollments.countByCourse_Id(courseId) >= course.getCapacity()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No seats left for this cohort");
         }
 
         Enrollment enrollment = Enrollment.create();

@@ -213,6 +213,54 @@ class TrainerWorkflowIntegrationTests {
         assertEquals(1, get(null, "/events/" + cancelled).path("data").path("remainingSeats").asInt());
     }
 
+    @Test
+    void cohortCapacityIsSharedByLearnerRegistrationTrainerAssignmentAndSessions() throws Exception {
+        Account trainer = register(Role.TRAINER);
+        Account first = register(Role.LEARNER);
+        Account second = register(Role.LEARNER);
+        Account third = register(Role.LEARNER);
+        String body = """
+                {"title":"Limited cohort","trainingMode":"ONLINE","status":"PUBLISHED","capacity":%d}
+                """;
+        request(400, trainer, "POST", "/trainer/courses", body.formatted(0));
+        long cohort = parse(request(201, trainer, "POST", "/trainer/courses", body.formatted(1)))
+                .path("id").asLong();
+        String trainerCourse = "/trainer/courses/" + cohort;
+        String learnerCourse = "/learner/cohorts/" + cohort;
+        String catalogueCourse = "/cohorts/" + cohort;
+        long sessionId = parse(request(201, trainer, "POST", trainerCourse + "/sessions",
+                schedule("Session using the cohort limit").replace("\"capacity\":1", "\"capacity\":20")))
+                .path("id").asLong();
+        assertEquals(1, get(trainer, "/trainer/sessions/" + sessionId).path("capacity").asInt());
+        assertEquals(1, get(first, "/sessions/" + sessionId).path("data").path("capacity").asInt());
+        assertEquals(1, get(first, catalogueCourse).path("data").path("remainingSeats").asInt());
+
+        var learnerAttempt = http.sendAsync(HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + "/api" + learnerCourse + "/enroll"))
+                .timeout(Duration.ofSeconds(10)).header("Authorization", "Bearer " + first.token())
+                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+        JsonNode assigned = parse(request(200, trainer, "POST", trainerCourse + "/enrollments", assignment(second)));
+        int registrationStatus = learnerAttempt.join().statusCode();
+        assertTrue(registrationStatus == 201 || registrationStatus == 409, learnerAttempt.join().body());
+        assertEquals(1, assigned.path("assigned").size() + (registrationStatus == 201 ? 1 : 0));
+        JsonNode roster = get(trainer, trainerCourse + "/enrollments");
+        assertEquals(1, roster.size());
+        JsonNode full = get(first, catalogueCourse).path("data");
+        assertEquals(1, full.path("confirmedRegistrations").asInt());
+        assertEquals(0, full.path("remainingSeats").asInt(-1));
+        request(409, third, "POST", learnerCourse + "/enroll", null);
+
+        request(204, trainer, "DELETE", "/trainer/enrollments/" + roster.path(0).path("enrollmentId").asLong(), null);
+        assertEquals(1, get(first, catalogueCourse).path("data").path("remainingSeats").asInt());
+        request(201, third, "POST", learnerCourse + "/enroll", null);
+        request(200, trainer, "PUT", trainerCourse, body.formatted(2));
+        assertEquals(2, get(trainer, "/trainer/sessions/" + sessionId).path("capacity").asInt());
+        assertEquals(2, get(first, "/sessions/" + sessionId).path("data").path("capacity").asInt());
+        assertEquals(1, get(first, catalogueCourse).path("data").path("remainingSeats").asInt());
+        request(201, first, "POST", learnerCourse + "/enroll", null);
+        request(409, trainer, "PUT", trainerCourse, body.formatted(1));
+    }
+
     private static void assertAttendance(JsonNode attendance, Account learner, String status) {
         assertEquals(status, attendance.path("status").asText());
         assertEquals(1, attendance.path("presentCount").asInt());

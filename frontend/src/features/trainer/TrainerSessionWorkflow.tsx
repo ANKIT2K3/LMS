@@ -80,7 +80,7 @@ function WorkflowShell({ title, ctx, children, attendance = false }: {
             </p>
           </div>
           {session.capacity != null && (
-            <div className="trainer-workflow-capacity"><strong>{session.capacity}</strong><span>Capacity</span></div>
+            <div className="trainer-workflow-capacity"><strong>{session.capacity}</strong><span>{session.courseId ? 'Cohort capacity' : 'Capacity'}</span></div>
           )}
         </div>
       )}
@@ -151,7 +151,7 @@ export function TrainerSessionDetailPage() {
         venue: mode === 'OFFLINE' ? venue.trim() || null : null,
         meetingLink: mode === 'ONLINE' ? meetingLink.trim() : null,
         startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString(),
-        capacity: capacity ? Number(capacity) : null,
+        capacity: !session.courseId && capacity ? Number(capacity) : null,
       })
       setEditing(false)
       await reload()
@@ -232,7 +232,10 @@ export function TrainerSessionDetailPage() {
               </>}
           <label htmlFor="s-start">Start</label><input id="s-start" type="datetime-local" required value={startAt} onChange={(e) => setStartAt(e.target.value)} />
           <label htmlFor="s-end">End</label><input id="s-end" type="datetime-local" required value={endAt} onChange={(e) => setEndAt(e.target.value)} />
-          <label htmlFor="s-cap">Capacity</label><input id="s-cap" type="number" min="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+          {!session.courseId && (
+            <label htmlFor="s-cap">Event capacity<input id="s-cap" type="number" min="1" step="1"
+              value={capacity} onChange={(e) => setCapacity(e.target.value)} /></label>
+          )}
           <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
         </form>
       </CardBody></Card>}

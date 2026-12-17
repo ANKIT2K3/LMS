@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, PlayCircle } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import axios from 'axios'
@@ -22,6 +22,8 @@ interface Cohort {
   startDate: string | null
   endDate:   string | null
   durationHours: number
+  confirmedRegistrations: number
+  remainingSeats: number | null
   status: string
   progressStatus: string
   trainer:  TrainerInfo
@@ -58,7 +60,7 @@ function toUIStatus(session: SessionDetail, enrolled: boolean): SessionUIStatus 
 const sessionStatusLabel: Record<SessionUIStatus, string> = {
   completed:  'Completed',
   registered: 'You are registered',
-  available:  'Open for registration',
+  available:  'Included in this track',
   scheduled:  'Scheduled soon',
 }
 
@@ -74,11 +76,15 @@ export function LearningTrackDetailPage() {
   const [state, setState]       = useState<PageState>({ kind: 'loading' })
   const [enrolling, setEnrolling] = useState(false)
   const [enrollMsg, setEnrollMsg] = useState<string | null>(null)
+  const request = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (!trackId) return
     setState({ kind: 'loading' })
+    setEnrolling(false)
+    setEnrollMsg(null)
     const ctrl = new AbortController()
+    request.current = ctrl
 
     Promise.all([
       api.get<{ data: Cohort }>(`/cohorts/${trackId}`, { signal: ctrl.signal }),
@@ -100,24 +106,41 @@ export function LearningTrackDetailPage() {
         setState({ kind: 'error', message: 'Learning track not found.' })
       })
 
-    return () => ctrl.abort()
+    const refresh = () => {
+      void api.get<{ data: Cohort }>(`/cohorts/${trackId}`, { signal: ctrl.signal }).then(({ data }) => {
+        if (!ctrl.signal.aborted) setState(prev => prev.kind === 'ok' ? { ...prev, cohort: data.data } : prev)
+      }).catch(() => { /* Keep the last known availability while offline. */ })
+    }
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      ctrl.abort()
+    }
   }, [trackId])
 
   async function handleEnroll() {
-    if (state.kind !== 'ok') return
+    const signal = request.current?.signal
+    if (!signal || signal.aborted || state.kind !== 'ok' || state.enrolled || enrolling
+        || state.cohort.status !== 'PUBLISHED' || state.cohort.remainingSeats === 0) return
     setEnrolling(true)
     setEnrollMsg(null)
     try {
-      await api.post(`/learner/cohorts/${trackId}/enroll`)
-      setState(prev => prev.kind === 'ok' ? { ...prev, enrolled: true } : prev)
+      await api.post(`/learner/cohorts/${trackId}/enroll`, undefined, { signal })
+      if (!signal.aborted) {
+        setState(prev => prev.kind === 'ok' ? { ...prev, enrolled: true } : prev)
+      }
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        'Enrollment failed. Please try again.'
-      setEnrollMsg(msg)
-    } finally {
-      setEnrolling(false)
+      if (!signal.aborted) {
+        const data = axios.isAxiosError(err) ? err.response?.data : null
+        setEnrollMsg(data?.message ?? data?.error ?? 'Enrollment failed. Please try again.')
+      }
     }
+    if (signal.aborted) return
+    try {
+      const { data } = await api.get<{ data: Cohort }>(`/cohorts/${trackId}`, { signal })
+      if (!signal.aborted) setState(prev => prev.kind === 'ok' ? { ...prev, cohort: data.data } : prev)
+    } catch { /* Preserve the enrollment result if availability cannot refresh. */ }
+    if (!signal.aborted) setEnrolling(false)
   }
 
   // ── Loading ───────────────────────────────────────────────────────────────
@@ -149,6 +172,9 @@ export function LearningTrackDetailPage() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   const { cohort, sessions, enrolled } = state
+  const { remainingSeats } = cohort
+  const full = remainingSeats === 0
+  const registrationOpen = cohort.status === 'PUBLISHED'
 
   const completedSessions = sessions.filter(s => s.status === 'COMPLETED').length
   const progress = sessions.length > 0
@@ -169,6 +195,9 @@ export function LearningTrackDetailPage() {
         </span>
         <h1>{cohort.title}</h1>
         <p>{cohort.description}</p>
+        <p aria-live="polite">
+          {cohort.confirmedRegistrations} enrolled · {full ? 'Track full' : remainingSeats == null ? 'Unlimited seats' : `${remainingSeats} seats remaining`}
+        </p>
         <div className="learning-track-detail__progress-row">
           <div
             className="learning-track-detail__progress"
@@ -200,11 +229,11 @@ export function LearningTrackDetailPage() {
               className="learning-track-detail__action"
               type="button"
               onClick={handleEnroll}
-              disabled={enrolling}
+              disabled={enrolling || full || !registrationOpen}
               style={{ borderColor: 'rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.12)', color: '#fff' }}
             >
               <PlayCircle size={12} aria-hidden="true" />
-              {enrolling ? <Spinner label="Enrolling" inline /> : 'Enroll in track'}
+              {enrolling ? <Spinner label="Enrolling" inline /> : !registrationOpen ? 'Enrollment closed' : full ? 'Track is full' : 'Enroll in track'}
             </button>
           )}
           {enrollMsg && (

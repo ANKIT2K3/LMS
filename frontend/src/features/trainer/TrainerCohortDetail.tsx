@@ -196,7 +196,7 @@ export function TrainerCohortDetailPage() {
       <Card>
         <CardHeader title="Learners" description="Assign learners to this cohort and see who is enrolled." />
         <CardBody>
-          <AssignLearners kind="cohort" targetId={cohort.id} canAssign={cohort.status === 'PUBLISHED'}
+          <AssignLearners kind="cohort" targetId={cohort.id} capacity={cohort.capacity} canAssign={cohort.status === 'PUBLISHED'}
             blockedReason={archived ? 'Archived cohorts cannot receive new learners. Restore the cohort first.' : 'Publish this cohort to assign learners to it.'} />
         </CardBody>
       </Card>

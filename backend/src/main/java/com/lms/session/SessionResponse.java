@@ -17,7 +17,7 @@ public record SessionResponse(Long id, String type, Long courseId, String course
         return new SessionResponse(s.getId(), c == null ? "EVENT" : "COHORT_SESSION",
                 c == null ? null : c.getId(), c == null ? null : c.getTitle(),
                 s.getTitle(), s.getDescription(), s.getTrainingMode().name(), s.getVenue(), s.getMeetingLink(),
-                location, s.getStartAt(), s.getEndAt(), s.getCapacity(), s.getDurationHours(),
+                location, s.getStartAt(), s.getEndAt(), c == null ? s.getCapacity() : c.getCapacity(), s.getDurationHours(),
                 s.getProgressStatus().name(), s.getStatus().name(), s.getCancelReason());
     }
 }

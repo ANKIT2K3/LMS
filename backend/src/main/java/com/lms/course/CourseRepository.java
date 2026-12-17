@@ -1,8 +1,10 @@
 package com.lms.course;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.repository.Repository;
@@ -32,7 +34,8 @@ List<CourseStatusCount> statusCountsForTrainer(@Param("trainerId") Long trainerI
 
     @Query(value = """
             SELECT c.course_id, c.title, c.description, c.training_mode,
-                   c.start_date, c.end_date, c.duration_hours, c.status, c.progress_status,
+                   c.start_date, c.end_date, c.duration_hours, c.status, c.progress_status, c.capacity,
+                   (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.course_id) AS confirmed_registrations,
                    u.user_id   AS trainer_id,
                    u.full_name AS trainer_name,
                    u.email     AS trainer_email,
@@ -46,11 +49,18 @@ List<CourseStatusCount> statusCountsForTrainer(@Param("trainerId") Long trainerI
             """, nativeQuery = true)
     List<CourseDetailRow> findAllCourses();
 
-    Optional<Course> findByIdAndStatus(Long id, CourseStatus status);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Course c WHERE c.id = :id")
+    Optional<Course> findForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Course c WHERE c.id = :id AND c.trainer.id = :trainerId")
+    Optional<Course> findOwnedForUpdate(@Param("id") Long id, @Param("trainerId") Long trainerId);
 
     @Query(value = """
             SELECT c.course_id, c.title, c.description, c.training_mode,
-                   c.start_date, c.end_date, c.duration_hours, c.status, c.progress_status,
+                   c.start_date, c.end_date, c.duration_hours, c.status, c.progress_status, c.capacity,
+                   (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.course_id) AS confirmed_registrations,
                    u.user_id   AS trainer_id,
                    u.full_name AS trainer_name,
                    u.email     AS trainer_email,

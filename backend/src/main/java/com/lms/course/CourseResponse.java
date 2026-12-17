@@ -17,6 +17,7 @@ public record CourseResponse(
         LocalDate startDate,
         LocalDate endDate,
         BigDecimal durationHours,
+        Integer capacity,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -35,6 +36,6 @@ public record CourseResponse(
                 c.getTrainingMode().name(), c.getStatus().name(), c.getProgressStatus().name(),
                 new TrainerInfo(c.getTrainer().getId(), c.getTrainer().getFullName()),
                 location, c.getStartDate(), c.getEndDate(), c.getDurationHours(),
-                c.getCreatedAt(), c.getUpdatedAt());
+                c.getCapacity(), c.getCreatedAt(), c.getUpdatedAt());
     }
 }

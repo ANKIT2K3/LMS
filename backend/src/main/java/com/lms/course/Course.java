@@ -65,6 +65,9 @@ private TrainingMode trainingMode;
     @Column(name = "duration_hours", precision = 6, scale = 2)
     private BigDecimal durationHours;
 
+    @Column
+    private Integer capacity;
+
     @Enumerated(EnumType.STRING)
 @Column(name = "status", nullable = false, length = 20)
 private CourseStatus status;

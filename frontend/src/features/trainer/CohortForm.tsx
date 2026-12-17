@@ -18,6 +18,7 @@ export type Cohort = {
   startDate?: string | null
   endDate?: string | null
   durationHours?: number | null
+  capacity: number | null
 }
 
 export type Location = { id: number; name: string; address?: string; city?: string }
@@ -46,6 +47,7 @@ export function CohortForm({ cohort, locations, onSaved, onCancel }: Props) {
   const [startDate, setStartDate] = useState(cohort?.startDate ?? '')
   const [endDate, setEndDate] = useState(cohort?.endDate ?? '')
   const [duration, setDuration] = useState(cohort?.durationHours != null ? String(cohort.durationHours) : '')
+  const [capacity, setCapacity] = useState(cohort?.capacity == null ? '' : String(cohort.capacity))
   const [initialStatus, setInitialStatus] = useState<'DRAFT' | 'PUBLISHED'>('DRAFT')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -62,6 +64,7 @@ export function CohortForm({ cohort, locations, onSaved, onCancel }: Props) {
       startDate: startDate || null,
       endDate: endDate || null,
       durationHours: duration ? Number(duration) : null,
+      capacity: capacity ? Number(capacity) : null,
     }
     setSaving(true)
     try {
@@ -98,6 +101,11 @@ export function CohortForm({ cohort, locations, onSaved, onCancel }: Props) {
           <label>End date<input type="date" min={startDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
           <label>Duration (hours)<input type="number" min="0" step="0.25" value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
         </div>
+        <label>Cohort capacity
+          <input type="number" min="1" max="2147483647" step="1" value={capacity}
+            onChange={(e) => setCapacity(e.target.value)} aria-describedby="cohort-capacity-hint" />
+          <small id="cohort-capacity-hint">Applies to every session in this cohort. Leave blank for unlimited seats.</small>
+        </label>
         {!cohort && <label>Initial status
           <select value={initialStatus} onChange={(e) => setInitialStatus(e.target.value as 'DRAFT' | 'PUBLISHED')}>
             <option value="DRAFT">Draft (only you can see it)</option>

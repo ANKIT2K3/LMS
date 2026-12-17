@@ -66,7 +66,11 @@ public class TrainerCourseService {
 
     @Transactional
     public CourseResponse update(User trainer, Long courseId, CourseRequest request) {
-        Course course = access.requireEditable(trainer, courseId);
+        Course course = access.requireEditableForUpdate(trainer, courseId);
+        if (request.capacity() != null && request.capacity() < enrollments.countByCourse_Id(courseId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Capacity cannot be lower than the number of confirmed enrollments");
+        }
         boolean modeChanged = request.trainingMode() != course.getTrainingMode();
         if (modeChanged && contents.countByCourse_Id(courseId) > 0) {
         throw new ResponseStatusException(HttpStatus.CONFLICT,"Remove the cohort's recorded content before changing its training mode");
@@ -81,20 +85,20 @@ public class TrainerCourseService {
 
     @Transactional
     public CourseResponse changeStatus(User trainer, Long courseId, CourseStatus status) {
-        Course course = access.requireOwned(trainer, courseId);
+        Course course = access.requireOwnedForUpdate(trainer, courseId);
         course.setStatus(status);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
     @Transactional
     public CourseResponse changeProgress(User trainer, Long courseId, ProgressStatus status) {
-        Course course = access.requireEditable(trainer, courseId);
+        Course course = access.requireEditableForUpdate(trainer, courseId);
         course.setProgressStatus(status);
         return CourseResponse.from(courses.saveAndFlush(course));
     }
 
      @Transactional
     public void delete(User trainer, Long courseId) {
-        Course course = access.requireOwned(trainer, courseId);
+        Course course = access.requireOwnedForUpdate(trainer, courseId);
         if (sessions.countByCourse_Id(courseId) > 0 || contents.countByCourse_Id(courseId) > 0
                 || enrollments.countByCourse_Id(courseId) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -125,6 +129,7 @@ public class TrainerCourseService {
         course.setStartDate(r.startDate());
         course.setEndDate(r.endDate());
         course.setDurationHours(r.durationHours());
+        course.setCapacity(r.capacity());
     }
 
     static ResponseStatusException badRequest(String message) {

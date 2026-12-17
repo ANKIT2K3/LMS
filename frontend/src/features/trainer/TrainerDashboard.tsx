@@ -211,7 +211,7 @@ function CreateSessionForm({ requestedCohort, onCreated, onCancel }: { requested
     if (effectiveMode === 'OFFLINE' && !locationId && !venue.trim() && !selectedCourse?.location) { setError('Select a location or enter a venue for this offline session.'); return }
     const start = new Date(startAt); const end = new Date(endAt)
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) { setError('End time must be after start time.'); return }
-    const seats = capacity.trim() ? Number(capacity) : null
+    const seats = !selectedCourse && capacity.trim() ? Number(capacity) : null
     if (seats !== null && (!Number.isInteger(seats) || seats < 1)) { setError('Capacity must be a positive whole number.'); return }
     try {
       setLoading(true)
@@ -292,10 +292,12 @@ function CreateSessionForm({ requestedCohort, onCreated, onCancel }: { requested
             </label>
           </div>
 
-          <label>
-            <span>Capacity</span>
-            <input type="number" min="1" step="1" value={capacity} onChange={(event) => setCapacity(event.target.value)} />
-          </label>
+          {selectedCourse ? <p>Cohort capacity · {selectedCourse.capacity ?? 'Unlimited seats'}</p> : (
+            <label>
+              <span>Event capacity</span>
+              <input type="number" min="1" step="1" value={capacity} onChange={(event) => setCapacity(event.target.value)} />
+            </label>
+          )}
           {cohortError && <p role="status">{cohortError}</p>}
           {error && <p className="trainer-create-session__error" role="alert">{error}</p>}
           <div className="trainer-create-session__actions">

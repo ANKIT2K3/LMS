@@ -79,7 +79,8 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     @Query(value = """
             SELECT s.session_id,
                    s.title AS session_title, s.description AS session_description,
-                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.venue, s.meeting_url, s.start_at, s.end_at,
+                   CASE WHEN s.course_id IS NULL THEN s.capacity ELSE c.capacity END AS capacity,
                    s.status AS session_status, s.training_mode AS session_training_mode,
                    s.progress_status AS session_progress_status,
                    s.duration_hours AS session_duration_hours,
@@ -123,7 +124,8 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     @Query(value = """
             SELECT s.session_id,
                    s.title AS session_title, s.description AS session_description,
-                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.venue, s.meeting_url, s.start_at, s.end_at,
+                   CASE WHEN s.course_id IS NULL THEN s.capacity ELSE c.capacity END AS capacity,
                    s.status AS session_status, s.training_mode AS session_training_mode,
                    s.progress_status AS session_progress_status,
                    s.duration_hours AS session_duration_hours,
@@ -145,7 +147,8 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     @Query(value = """
             SELECT s.session_id,
                    s.title AS session_title, s.description AS session_description,
-                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.venue, s.meeting_url, s.start_at, s.end_at,
+                   CASE WHEN s.course_id IS NULL THEN s.capacity ELSE c.capacity END AS capacity,
                    s.status AS session_status, s.training_mode AS session_training_mode,
                    s.progress_status AS session_progress_status,
                    s.duration_hours AS session_duration_hours,
@@ -221,7 +224,8 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     @Query(value = """
             SELECT s.session_id,
                    s.title AS session_title, s.description AS session_description,
-                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.venue, s.meeting_url, s.start_at, s.end_at,
+                   CASE WHEN s.course_id IS NULL THEN s.capacity ELSE c.capacity END AS capacity,
                    s.status AS session_status, s.training_mode AS session_training_mode,
                    s.progress_status AS session_progress_status,
                    s.duration_hours AS session_duration_hours,
@@ -248,7 +252,8 @@ public interface TrainingSessionRepository extends Repository<TrainingSession, L
     @Query(value = """
             SELECT s.session_id,
                    s.title AS session_title, s.description AS session_description,
-                   s.venue, s.meeting_url, s.start_at, s.end_at, s.capacity,
+                   s.venue, s.meeting_url, s.start_at, s.end_at,
+                   CASE WHEN s.course_id IS NULL THEN s.capacity ELSE c.capacity END AS capacity,
                    s.status AS session_status, s.training_mode AS session_training_mode,
                    s.progress_status AS session_progress_status,
                    s.duration_hours AS session_duration_hours,

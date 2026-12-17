@@ -55,14 +55,16 @@ public class TrainerEnrollmentService {
 
     @Transactional
     public AssignmentResult assign(User trainer, Long courseId, List<Long> learnerIds) {
-        Course course = access.requireOwned(trainer, courseId);
+        Course course = access.requireOwnedForUpdate(trainer, courseId);
         if (course.getStatus() != CourseStatus.PUBLISHED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Only published cohorts can be assigned to learners");
         }
+        long seats = course.getCapacity() == null ? Long.MAX_VALUE
+                : Math.max(0, course.getCapacity() - enrollments.countByCourse_Id(courseId));
         return enroll(trainer, learnerIds,
                 id -> enrollments.existsByLearner_IdAndCourse_Id(id, courseId),
-                e -> e.setCourse(course), Long.MAX_VALUE);
+                e -> e.setCourse(course), seats);
     }
 
     @Transactional(readOnly = true)

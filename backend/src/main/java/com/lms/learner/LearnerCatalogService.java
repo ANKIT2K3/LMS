@@ -38,11 +38,13 @@ public class LearnerCatalogService {
         TrainerInfo trainer = new TrainerInfo(r.getTrainer_id(), r.getTrainer_name(), r.getTrainer_email());
         LocationInfo location = r.getLocation_id() == null ? null
                 : new LocationInfo(r.getLocation_id(), r.getLocation_name(), r.getCity_name());
+        long confirmed = r.getConfirmed_registrations();
+        Integer capacity = r.getCapacity();
         return new CourseSummary(
                 r.getCourse_id(), r.getTitle(), r.getDescription(),
                 r.getTraining_mode(), r.getStart_date(), r.getEnd_date(),
                 r.getDuration_hours(), r.getStatus(), r.getProgress_status(),
-                trainer, location);
+                trainer, location, capacity, confirmed, capacity == null ? null : Math.max(0L, capacity - confirmed));
     }
 
     public record TrainerInfo(Long id, String name, String email) {}
@@ -60,5 +62,8 @@ public class LearnerCatalogService {
             String status,
             String progressStatus,
             TrainerInfo trainer,
-            LocationInfo location) {}
+            LocationInfo location,
+            Integer capacity,
+            long confirmedRegistrations,
+            Long remainingSeats) {}
 }

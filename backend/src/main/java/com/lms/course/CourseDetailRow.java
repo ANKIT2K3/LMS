@@ -17,6 +17,8 @@ public interface CourseDetailRow {
     BigDecimal getDuration_hours();
     String getStatus();
     String getProgress_status();
+    Integer getCapacity();
+    long getConfirmed_registrations();
 
     // Trainer
     Long getTrainer_id();

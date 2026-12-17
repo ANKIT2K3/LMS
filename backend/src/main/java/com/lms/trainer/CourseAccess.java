@@ -24,8 +24,20 @@ public class CourseAccess {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
     }
 
+    public Course requireOwnedForUpdate(User trainer, Long courseId) {
+        return courses.findOwnedForUpdate(courseId, trainer.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+    }
+
     public Course requireEditable(User trainer, Long courseId) {
-        Course course = requireOwned(trainer, courseId);
+        return requireEditable(requireOwned(trainer, courseId));
+    }
+
+    public Course requireEditableForUpdate(User trainer, Long courseId) {
+        return requireEditable(requireOwnedForUpdate(trainer, courseId));
+    }
+
+    private static Course requireEditable(Course course) {
         if (course.getStatus() == CourseStatus.ARCHIVED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Archived courses cannot be changed");
         }

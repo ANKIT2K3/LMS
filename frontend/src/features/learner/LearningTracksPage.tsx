@@ -22,6 +22,7 @@ interface Cohort {
   startDate: string | null
   endDate:   string | null
   durationHours: number
+  remainingSeats: number | null
   status: string
   progressStatus: string
   trainer:  TrainerInfo
@@ -332,6 +333,7 @@ export function LearningTracksPage() {
                 total={total}
                 progress={progress}
                 enrolled={isEnrolled}
+                remainingSeats={cohort.remainingSeats}
               />
             )
           })}
@@ -352,10 +354,11 @@ interface TrackCardProps {
   total: number
   progress: number
   enrolled: boolean
+  remainingSeats: number | null
 }
 
 export function LearningTrackCard({
-  id, title, description, color, completed, total, progress, enrolled,
+  id, title, description, color, completed, total, progress, enrolled, remainingSeats,
 }: TrackCardProps) {
   return (
     <Link
@@ -381,6 +384,7 @@ export function LearningTrackCard({
           )}
         </div>
         <p className="learning-track__description">{description}</p>
+        {remainingSeats != null && <p>{remainingSeats === 0 ? 'Track full' : `${remainingSeats} seats remaining`}</p>}
         <div className="learning-track__progress-row">
           <div
             className="learning-track__progress"
